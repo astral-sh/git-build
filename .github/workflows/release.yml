@@ -22,7 +22,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Build archives and wheels
+      - name: Build archives, wheels, and source distribution
         run: |
           # Use the same pinned BuildKit image as CI.
           docker buildx create --use --driver docker-container \
@@ -43,7 +43,7 @@ jobs:
     needs: build
     permissions:
       contents: read
-    uses: $/.github/workflows/smoke-test.yml
+    uses: ./.github/workflows/smoke-test.yml
     with:
       artifact: release-assets
 

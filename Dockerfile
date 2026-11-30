@@ -233,10 +233,22 @@ COPY --from=windows-amd64-build /build/out/ /
 COPY --from=windows-arm64-build /build/out/ /
 
 FROM toolchain_amd64 AS wheels
-COPY src/build-wheels.py /tools/
+COPY src/build-wheels.py src/git_wheel.py /tools/
 RUN --network=none --mount=from=archives,target=/archives \
     /build/toolchain/python/bin/python3 /tools/build-wheels.py --require-readelf --output-dir /out /archives/git-*.tar.zst
+
+# The source distribution bundles the Windows build's library sources, too.
+FROM windows-toolchain AS sdist-build
+ARG ZIG_VERSION
+COPY src/build-sdist.py src/build_backend.py src/git_wheel.py /tools/
+RUN --network=none /opt/python/bin/python3 /tools/build-sdist.py --output-dir /out \
+    --zig-version ${ZIG_VERSION} /inputs/git.tar.xz /inputs/pcre2.tar.bz2 \
+    /inputs/zlib.tar.xz /inputs/expat.tar.xz /inputs/curl.tar.xz /inputs/libiconv.tar.gz
+
+FROM scratch AS sdist
+COPY --from=sdist-build /out/ /
 
 FROM scratch AS release-assets
 COPY --from=archives / /
 COPY --from=wheels /out/ /
+COPY --from=sdist / /

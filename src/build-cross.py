@@ -6,7 +6,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from build_config import LICENSE_DIR, MACOS_DEPLOYMENT_TARGET
+from build_config import LICENSE_DIR, MACOS_DEPLOYMENT_TARGET, patch_runtime_prefix
 from linux_abi import GLIBC_VERSION
 
 # Use 644 files and 755 directories when build tools create new files.
@@ -333,26 +333,9 @@ set(CMAKE_FIND_ROOT_PATH_MODE_PACKAGE ONLY)
             ]
 
     unpack("git.tar.xz", source)
+    # On Linux, Git finds its prefix through the resolved /proc/self/exe.
     if platform != "linux":
-        exec_cmd = source.joinpath("exec-cmd.c")
-        code = exec_cmd.read_text(encoding="utf-8")
-        if platform == "windows":
-            # Windows wheel installs put git.exe in Scripts/ alongside bin/'s prefix.
-            original = (
-                "\t    !(prefix = strip_path_suffix(executable_dirname, BINDIR)) &&\n"
-            )
-            replacement = original + original.replace("BINDIR", '"Scripts"')
-        else:
-            # uv tool exposes Git through a symlink. Find the actual install prefix.
-            trace = (
-                '\t\t\t"trace: resolved executable path from Darwin stack: %s\\n",\n'
-                "\t\t\tpath);\n"
-            )
-            original = trace + "\t\tstrbuf_addstr(buf, path);\n\t\treturn 0;\n"
-            replacement = trace + "\t\treturn strbuf_realpath(buf, path, 0) ? 0 : -1;\n"
-        if code.count(original) != 1:
-            raise ValueError(f"Git's {platform} executable lookup has changed")
-        exec_cmd.write_text(code.replace(original, replacement), encoding="utf-8")
+        patch_runtime_prefix(source, platform)
     # Keep Git's optimization defaults. Strip debug data in the platform link flags
     # and normalize C source paths so they do not depend on the checkout location.
     make_options += [
