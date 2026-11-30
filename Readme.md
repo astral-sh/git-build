@@ -122,18 +122,8 @@ The Git logo is adapted from Jason Long’s
 
 ## License
 
-The build and packaging code in this repository is licensed under either of
-
-- Apache License, Version 2.0, ([LICENSE-APACHE](LICENSE-APACHE) or
-  <https://www.apache.org/licenses/LICENSE-2.0>)
-- MIT license ([LICENSE-MIT](LICENSE-MIT) or
-  <https://opensource.org/licenses/MIT>)
-
-at your option.
-
-Unless you explicitly state otherwise, any contribution intentionally submitted
-for inclusion in git-build by you, as defined in the Apache-2.0 license, shall
-be dually licensed as above, without any additional terms or conditions.
+You can use the build and packaging code under either the [MIT](LICENSE-MIT) or
+[Apache 2.0](LICENSE-APACHE) license.
 
 The Git binaries in the archives and wheels are licensed under the
 [GNU General Public License, version 2 only](https://github.com/git/git/blob/master/COPYING).
