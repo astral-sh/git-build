@@ -161,4 +161,6 @@ jobs:
         with:
           paths: dist/*.whl
       - name: Publish wheels to PyPI
+        # With the default dist/* glob, uv warns about each standalone Git archive.
+        # The trailing * includes each wheel's .whl.publish.attestation file.
         run: uv publish --trusted-publishing always 'dist/*.whl*'
