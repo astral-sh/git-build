@@ -27,6 +27,7 @@ PLATFORMS = {
     "windows-arm64": "win_arm64",
 }
 NAME = "astral-dev-toolchain-git"
+REPOSITORY = "https://github.com/astral-sh/git-build"
 # Where the Docker build and build-local.py put the archives.
 DIST = Path(__file__).parent.parent.joinpath("dist")
 
@@ -147,8 +148,8 @@ def build_wheel(archive: Path, output: Path, require_readelf: bool = False) -> N
                     "Summary: Git command-line tools for Python environments",
                     "Description-Content-Type: text/markdown",
                     "Keywords: git,version control",
-                    "Project-URL: Source, https://github.com/konstin/git-build",
-                    "Project-URL: Issues, https://github.com/konstin/git-build/issues",
+                    f"Project-URL: Source, {REPOSITORY}",
+                    f"Project-URL: Issues, {REPOSITORY}/issues",
                     "Project-URL: Documentation, https://git-scm.com/docs",
                     *(f"License-File: {path}" for path in sorted(license_files)),
                     "",
@@ -162,7 +163,7 @@ def build_wheel(archive: Path, output: Path, require_readelf: bool = False) -> N
             "\n".join(
                 [
                     "Wheel-Version: 1.0",
-                    "Generator: git-build (https://github.com/konstin/git-build)",
+                    f"Generator: git-build ({REPOSITORY})",
                     "Root-Is-Purelib: false",
                     f"Tag: {tag}",
                     "",
