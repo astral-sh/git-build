@@ -127,7 +127,7 @@ You can use the build and packaging code under either the [MIT](LICENSE-MIT) or
 
 The Git binaries in the archives and wheels are licensed under the
 [GNU General Public License, version 2 only](https://github.com/git/git/blob/master/COPYING).
-The libraries they use depend on the platform and have their own licenses.
+Git's dependencies vary by platform.
 
 | Library                 | Upstream license                      |
 | ----------------------- | ------------------------------------- |
@@ -139,7 +139,3 @@ The libraries they use depend on the platform and have their own licenses.
 | PCRE2                   | BSD 3-Clause with the PCRE2 exception |
 | Rust standard library   | MIT or Apache 2.0                     |
 | zlib                    | zlib license                          |
-
-You can find Git's license and the bundled dependency notices in
-`share/doc/git/licenses/` in each archive. Wheels also include them in
-`.dist-info/licenses/`.
