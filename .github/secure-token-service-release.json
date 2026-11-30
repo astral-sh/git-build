@@ -1,0 +1,21 @@
+{
+  "version": 2,
+  "repositories": {
+    "git-build": {
+      "name": "astral-sh/git-build",
+      "id": 1477939134,
+      "oidc_subject": "immutable",
+      "owner_id": 115962839
+    }
+  },
+  "rules": [
+    {
+      "caller": "git-build",
+      "environment": "release",
+      "caller_workflow": "release.yml",
+      "on": ["workflow_dispatch"],
+      "permissions": { "contents": "write", "workflows": "write" },
+      "target": "git-build"
+    }
+  ]
+}
