@@ -119,3 +119,37 @@ prerequisite checks the host's `curl`, not the packaged curl.
 The Git logo is adapted from Jason Long’s
 [original artwork](https://git-scm.com/community/logos)
 ([CC BY 3.0 Unported](https://creativecommons.org/licenses/by/3.0/)).
+
+## License
+
+The build and packaging code in this repository is licensed under either of
+
+- Apache License, Version 2.0, ([LICENSE-APACHE](LICENSE-APACHE) or
+  <https://www.apache.org/licenses/LICENSE-2.0>)
+- MIT license ([LICENSE-MIT](LICENSE-MIT) or
+  <https://opensource.org/licenses/MIT>)
+
+at your option.
+
+Unless you explicitly state otherwise, any contribution intentionally submitted
+for inclusion in git-build by you, as defined in the Apache-2.0 license, shall
+be dually licensed as above, without any additional terms or conditions.
+
+The Git binaries in the archives and wheels are licensed under the
+[GNU General Public License, version 2 only](https://github.com/git/git/blob/master/COPYING).
+The libraries they use depend on the platform and have their own licenses.
+
+| Library                 | Upstream license                      |
+| ----------------------- | ------------------------------------- |
+| Expat, nghttp2          | MIT                                   |
+| libcurl                 | curl license                          |
+| GNU libiconv            | LGPL 2.1 or later                     |
+| LLVM libunwind          | Apache 2.0 with LLVM exceptions       |
+| Mbed TLS, TF-PSA-Crypto | Apache 2.0 or GPL 2.0 (or later)      |
+| PCRE2                   | BSD 3-Clause with the PCRE2 exception |
+| Rust standard library   | MIT or Apache 2.0                     |
+| zlib                    | zlib license                          |
+
+You can find Git's license and the bundled dependency notices in
+`share/doc/git/licenses/` in each archive. Wheels also include them in
+`.dist-info/licenses/`.
