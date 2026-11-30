@@ -127,9 +127,9 @@ You can use the build and packaging code under either the [MIT](LICENSE-MIT) or
 
 The Git binaries in the archives and wheels are licensed under the
 [GNU General Public License, version 2 only](https://github.com/git/git/blob/master/COPYING).
-Git's dependencies vary by platform.
+The bundled dependencies have their own licenses:
 
-| Library                 | Upstream license                      |
+| Library                 | License                               |
 | ----------------------- | ------------------------------------- |
 | Expat, nghttp2          | MIT                                   |
 | libcurl                 | curl license                          |
