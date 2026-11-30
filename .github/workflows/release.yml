@@ -161,6 +161,4 @@ jobs:
         with:
           paths: dist/*.whl
       - name: Publish wheels to PyPI
-        run:
-          uv publish --trusted-publishing always dist/*.whl
-          dist/*.whl.publish.attestation
+        run: uv publish --trusted-publishing always 'dist/*.whl*'
