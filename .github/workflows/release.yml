@@ -138,7 +138,7 @@ jobs:
 
   publish-pypi:
     needs: [prepare, publish]
-    environment: pypi
+    environment: release
     runs-on: ubuntu-26.04
     permissions:
       actions: read
