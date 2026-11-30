@@ -6,3 +6,6 @@ dev = [
 
 [tool.ruff]
 target-version = "py315"
+
+[tool.ty.environment]
+python-version = "3.15"
