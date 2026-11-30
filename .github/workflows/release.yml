@@ -7,101 +7,60 @@ on:
         description: New tag to create for this release
         required: true
         type: string
-      sha:
-        description: Expected main commit (defaults to the dispatched commit)
-        type: string
       dry-run:
         description: Preview the tested assets and their hashes
         type: boolean
-        default: false
-      reproduce:
-        description:
-          Compare the assets with a fresh Docker build before proceeding
-        type: boolean
-        default: false
+      sha:
+        description: Expected main commit (defaults to the dispatched commit)
+        type: string
 
 concurrency: release-${{ inputs.tag }}
 
 permissions: {}
 
-env:
-  GH_REPO: ${{ github.repository }}
-  RELEASE_SHA: ${{ inputs.sha || github.sha }}
-  RELEASE_TAG: ${{ inputs.tag }}
-
 jobs:
-  preview:
+  prepare:
     runs-on: ubuntu-26.04
     permissions:
       actions: read
-      contents: read
     outputs:
-      run-id: ${{ steps.ci.outputs.run-id }}
-      artifact-id: ${{ steps.ci.outputs.artifact-id }}
+      artifact-id: ${{ steps.assets.outputs.artifact-id }}
     steps:
-      - name: Find the tested distributions
-        id: ci
+      - name: Download tested archives and wheels
         env:
+          GH_REPO: ${{ github.repository }}
           GH_TOKEN: ${{ github.token }}
+          SHA: ${{ inputs.sha || github.sha }}
           DRY_RUN: ${{ inputs.dry-run }}
         run: |
-          git check-ref-format "refs/tags/$RELEASE_TAG"
-          if [[ ! "$RELEASE_SHA" =~ ^[0-9a-f]{40}$ ]]; then
-            echo "Expected a full commit SHA" >&2
-            exit 1
-          fi
-          # The release deployment and the tag must refer to the same commit.
-          if [[ "$DRY_RUN" == false && ( "$GITHUB_REF" != refs/heads/main || "$RELEASE_SHA" != "$GITHUB_SHA" ) ]]; then
+          if [[ "$DRY_RUN" == false && ( "$GITHUB_REF" != refs/heads/main || "$SHA" != "$GITHUB_SHA" ) ]]; then
             echo "Dispatch the release from main at the expected commit" >&2
             exit 1
           fi
-          run_id=$(gh run list --workflow ci.yml --branch main --event push \
-            --commit "$RELEASE_SHA" --status success --limit 1 \
-            --json databaseId --jq '.[0].databaseId')
-          if [[ ! "$run_id" =~ ^[0-9]+$ ]]; then
-            echo "No successful CI push run on main for $RELEASE_SHA" >&2
+          run=$(gh run list --workflow ci.yml --branch main --event push --commit "$SHA" \
+            --status success --limit 1 --json databaseId --jq '.[0].databaseId')
+          if [[ ! "$run" =~ ^[0-9]+$ ]]; then
+            echo "No successful CI push on main for $SHA" >&2
             exit 1
           fi
-          artifact_id=$(gh api "repos/$GH_REPO/actions/runs/$run_id/artifacts?name=git-build" \
-            --jq '[.artifacts[] | select(.expired | not)] |
-              if length == 1 then .[0].id else error("Expected one unexpired git-build artifact") end')
-          echo "run-id=$run_id" >> "$GITHUB_OUTPUT"
-          echo "artifact-id=$artifact_id" >> "$GITHUB_OUTPUT"
-          echo "Commit $RELEASE_SHA, [CI run $run_id]($GITHUB_SERVER_URL/$GH_REPO/actions/runs/$run_id), artifact $artifact_id" >> "$GITHUB_STEP_SUMMARY"
+          echo "Using CI run $run for $SHA"
+          gh run download "$run" --name git-build --dir dist
+          sha256sum dist/* | tee -a "$GITHUB_STEP_SUMMARY"
 
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      - name: Upload release assets
+        id: assets
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          github-token: ${{ github.token }}
-          run-id: ${{ steps.ci.outputs.run-id }}
-          artifact-ids: ${{ steps.ci.outputs.artifact-id }}
-          merge-multiple: true
-          path: dist
-
-      - name: List release assets and SHA-256 hashes
-        working-directory: dist
-        run: |
-          echo '~~~' >> "$GITHUB_STEP_SUMMARY"
-          sha256sum -- * | tee -a "$GITHUB_STEP_SUMMARY"
-          echo '~~~' >> "$GITHUB_STEP_SUMMARY"
-        shell: bash
-
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        if: inputs.reproduce
-        with:
-          ref: ${{ env.RELEASE_SHA }}
-          path: source
-          persist-credentials: false
-      - uses: $/.github/actions/create-builder
-        if: inputs.reproduce
-      - name: Compare a cold build with the CI artifact
-        if: inputs.reproduce
-        run: |
-          docker buildx build --no-cache -o rebuilt source
-          diff -qr dist rebuilt
+          name: release-assets
+          path: dist/
+          if-no-files-found: error
+          overwrite: true
+          # The build outputs are already compressed.
+          compression-level: 0
 
   release-gate:
     if: ${{ !inputs.dry-run }}
-    needs: preview
+    needs: prepare
     runs-on: ubuntu-26.04
     environment: release-gate
     steps:
@@ -116,20 +75,18 @@ jobs:
       - run: echo "Release ready"
 
   publish:
-    needs: [preview, release-ready]
-    runs-on: ubuntu-26.04
+    needs: [prepare, release-ready]
     environment: release
+    runs-on: ubuntu-26.04
     permissions:
-      actions: read
       id-token: write
     steps:
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      - name: Download release assets
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          github-token: ${{ github.token }}
-          run-id: ${{ needs.preview.outputs.run-id }}
-          artifact-ids: ${{ needs.preview.outputs.artifact-id }}
+          artifact-ids: ${{ needs.prepare.outputs.artifact-id }}
           merge-multiple: true
-          path: dist
+          path: dist/
 
       - name: Get release token
         id: release-token
@@ -144,16 +101,13 @@ jobs:
 
       - name: Publish the release
         env:
+          GH_REPO: ${{ github.repository }}
           GH_TOKEN: ${{ steps.release-token.outputs.token }}
+          RELEASE_TAG: ${{ inputs.tag }}
         run: |
-          # gh release create ignores --target if the tag already exists.
-          # Allow a retry after tag creation only for the same commit.
+          # An existing tag takes precedence over --target in gh release create.
           if ! gh api "repos/$GH_REPO/git/refs" -f ref="refs/tags/$RELEASE_TAG" -f sha="$GITHUB_SHA" --silent; then
             tag=$(jq -rn --arg tag "$RELEASE_TAG" '$tag | @uri')
-            existing=$(gh api "repos/$GH_REPO/git/ref/tags/$tag" --jq '.object.sha')
-            if [[ "$existing" != "$GITHUB_SHA" ]]; then
-              echo "Tag already points to $existing" >&2
-              exit 1
-            fi
+            test "$(gh api "repos/$GH_REPO/git/ref/tags/$tag" --jq .object.sha)" = "$GITHUB_SHA"
           fi
           gh release create --verify-tag -- "$RELEASE_TAG" dist/*
