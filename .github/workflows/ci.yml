@@ -40,7 +40,7 @@ jobs:
   build:
     runs-on: ubuntu-26.04
     env:
-      # Keep the archives and wheels as the only uploaded artifacts.
+      # Keep the release assets as the only uploaded artifacts.
       DOCKER_BUILD_SUMMARY: "false"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -116,6 +116,64 @@ jobs:
 
   smoke-test:
     needs: build
-    uses: $/.github/workflows/smoke-test.yml
+    uses: ./.github/workflows/smoke-test.yml
     with:
       artifact: git-build
+
+  smoke-test-source:
+    needs: build
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        runner:
+          - ubuntu-26.04
+          - ubuntu-26.04-arm
+          - macos-15
+          - macos-15-intel
+          - windows-2025
+          - windows-11-arm
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: git-build
+          path: dist/
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          # renovate: datasource=github-release-attachments depName=astral-sh/uv
+          version: "0.13.9"
+          checksum: "a7fbaff2b9a271d85c1bdb540941090fd1ce011797b4abeb48e4dcd39c2471d5"
+      - name: Install the Linux development libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libcurl4-openssl-dev libexpat1-dev zlib1g-dev
+      - name: Build, install and smoke test the source distribution
+        if: runner.os != 'Windows'
+        run: |
+          wheel="$RUNNER_TEMP/git-source-wheel"
+          uv venv --python 3.15 "$wheel"
+          # Skip the prebuilt wheels in dist.
+          uv pip install --find-links dist --no-binary astral-dev-toolchain-git \
+            --python "$wheel/bin/python" astral-dev-toolchain-git
+          "$wheel/bin/python" src/smoke-test.py "$wheel"
+      - uses: msys2/setup-msys2@ec48f7c5447b3140e2b088413ae3a55687bccb6e # v2.33.0
+        if: runner.os == 'Windows'
+        with:
+          msystem: MSYS
+          # Keep uv and Rust from the runner on PATH in the MSYS2 shell.
+          path-type: inherit
+          install: make
+      - name: Build, install and smoke test the source distribution on Windows
+        if: runner.os == 'Windows'
+        shell: msys2 {0}
+        run: |
+          wheel="$(cygpath -u "$RUNNER_TEMP")/git-source-wheel"
+          uv venv --python 3.15 "$wheel"
+          # Skip the prebuilt wheels in dist.
+          uv pip install --find-links dist --no-binary astral-dev-toolchain-git \
+            --python "$wheel/Scripts/python.exe" astral-dev-toolchain-git
+          "$wheel/Scripts/python.exe" src/smoke-test.py "$wheel"
