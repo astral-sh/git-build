@@ -6,20 +6,27 @@
 >
   <title id="title">Git in Astral colors</title>
   <desc id="desc">
-    A plum Git diamond with a lime branching graph beside a geometric lowercase
-    Git wordmark.
+    A Git diamond with a branching graph beside a geometric lowercase Git
+    wordmark, in plum and lime.
   </desc>
   <metadata>
     Adapted from the Git logo by Jason Long
     (https://git-scm.com/community/logos), licensed under CC BY 3.0
     (https://creativecommons.org/licenses/by/3.0/).
   </metadata>
+  <style>
+    @media (prefers-color-scheme: dark) {
+      #git-diamond, #git-wordmark { fill: #D7FF64; }
+      #git-graph { fill: #261230; }
+    }
+  </style>
   <g id="git-icon">
     <path
+      id="git-diamond"
       fill="#261230"
       d="M51.8 9.8a6 6 0 0 1 8.4 0l42 42a6 6 0 0 1 0 8.4l-42 42a6 6 0 0 1-8.4 0l-42-42a6 6 0 0 1 0-8.4Z"
     />
-    <g fill="#D7FF64">
+    <g id="git-graph" fill="#D7FF64">
       <polygon points="40.12,27.88 74.12,61.88 69.88,66.12 35.88,32.12" />
       <rect x="48" y="43" width="6" height="37" />
       <rect x="43.5" y="35.5" width="15" height="15" rx="2" />
