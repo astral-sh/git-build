@@ -1,5 +1,5 @@
 {
-  "name": "build-git-docker",
+  "name": "git-build",
   "private": true,
   "scripts": {
     "format": "prettier --write .",
