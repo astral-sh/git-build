@@ -24,9 +24,11 @@ jobs:
     permissions:
       actions: read
     outputs:
-      artifact-id: ${{ steps.assets.outputs.artifact-id }}
+      run-id: ${{ steps.ci.outputs.run-id }}
+      artifact-id: ${{ steps.ci.outputs.artifact-id }}
     steps:
-      - name: Download tested archives and wheels
+      - name: Find tested archives and wheels
+        id: ci
         env:
           GH_REPO: ${{ github.repository }}
           GH_TOKEN: ${{ github.token }}
@@ -43,20 +45,28 @@ jobs:
             echo "No successful CI push on main for $SHA" >&2
             exit 1
           fi
-          echo "Using CI run $run for $SHA"
-          gh run download "$run" --name git-build --dir dist
-          sha256sum dist/* | tee -a "$GITHUB_STEP_SUMMARY"
+          artifact=$(gh api "repos/$GH_REPO/actions/runs/$run/artifacts?name=git-build" \
+            --jq '.artifacts[] | select(.expired | not) | .id')
+          if [[ ! "$artifact" =~ ^[0-9]+$ ]]; then
+            echo "Expected one unexpired git-build artifact in run $run" >&2
+            exit 1
+          fi
+          echo "run-id=$run" >> "$GITHUB_OUTPUT"
+          echo "artifact-id=$artifact" >> "$GITHUB_OUTPUT"
+          echo "Commit $SHA, CI run $run, artifact $artifact" >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Upload release assets
-        id: assets
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      - name: Download release assets
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: release-assets
+          github-token: ${{ github.token }}
+          run-id: ${{ steps.ci.outputs.run-id }}
+          artifact-ids: ${{ steps.ci.outputs.artifact-id }}
+          merge-multiple: true
           path: dist/
-          if-no-files-found: error
-          overwrite: true
-          # The build outputs are already compressed.
-          compression-level: 0
+
+      - name: Preview release assets
+        run: sha256sum dist/* | tee -a "$GITHUB_STEP_SUMMARY"
+        shell: bash
 
   release-gate:
     if: ${{ !inputs.dry-run }}
@@ -79,11 +89,14 @@ jobs:
     environment: release
     runs-on: ubuntu-26.04
     permissions:
+      actions: read
       id-token: write
     steps:
       - name: Download release assets
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
+          github-token: ${{ github.token }}
+          run-id: ${{ needs.prepare.outputs.run-id }}
           artifact-ids: ${{ needs.prepare.outputs.artifact-id }}
           merge-multiple: true
           path: dist/
