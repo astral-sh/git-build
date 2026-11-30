@@ -1,0 +1,38 @@
+<svg
+  xmlns="http://www.w3.org/2000/svg"
+  viewBox="0 0 264 112"
+  role="img"
+  aria-labelledby="title desc"
+>
+  <title id="title">Git in Astral colors</title>
+  <desc id="desc">
+    A plum Git diamond with a lime branching graph beside a geometric lowercase
+    Git wordmark.
+  </desc>
+  <metadata>
+    Adapted from the Git logo by Jason Long
+    (https://git-scm.com/community/logos), licensed under CC BY 3.0
+    (https://creativecommons.org/licenses/by/3.0/).
+  </metadata>
+  <g id="git-icon">
+    <path
+      fill="#261230"
+      d="M51.8 9.8a6 6 0 0 1 8.4 0l42 42a6 6 0 0 1 0 8.4l-42 42a6 6 0 0 1-8.4 0l-42-42a6 6 0 0 1 0-8.4Z"
+    />
+    <g fill="#D7FF64">
+      <polygon points="40.12,27.88 74.12,61.88 69.88,66.12 35.88,32.12" />
+      <rect x="48" y="43" width="6" height="37" />
+      <rect x="43.5" y="35.5" width="15" height="15" rx="2" />
+      <rect x="64.5" y="56.5" width="15" height="15" rx="2" />
+      <rect x="43.5" y="72.5" width="15" height="15" rx="2" />
+    </g>
+  </g>
+  <g id="git-wordmark" fill="#261230">
+    <path
+      fill-rule="evenodd"
+      d="M138 35h32a6 6 0 0 1 6 6v46a7 7 0 0 1-7 7h-35V82h24v-5h-20a6 6 0 0 1-6-6V41a6 6 0 0 1 6-6Zm12 15v12h8V50Z"
+    />
+    <path d="M183 20h17v10h-17Zm0 15h17v42h-17Z" />
+    <path d="M213 20h17v15h22v15h-22v12h22v15h-32a7 7 0 0 1-7-7V50h-6V35h6Z" />
+  </g>
+</svg>

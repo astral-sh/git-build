@@ -1,0 +1,64 @@
+# Dockerfile pins that only exist in the build environment.
+build-only = ["ubuntu", "ca_certificates", "zig", "python", "macos_sdk"]
+
+# Upstream repository, release tag and advisory feed of each pinned source that ships in the archives.
+[[sources]]
+name = "git"
+repo = "https://github.com/git/git"
+tag = "v{version}"
+advisories = "github"
+
+[[sources]]
+name = "pcre2"
+repo = "https://github.com/PCRE2Project/pcre2"
+tag = "pcre2-{version}"
+advisories = "github"
+
+[[sources]]
+name = "zlib"
+repo = "https://github.com/madler/zlib"
+tag = "v{version}"
+advisories = "osv"
+
+[[sources]]
+name = "expat"
+repo = "https://github.com/libexpat/libexpat"
+tag = "R_{underscored}"
+advisories = "osv"
+
+[[sources]]
+name = "curl"
+repo = "https://github.com/curl/curl"
+tag = "curl-{underscored}"
+advisories = "curl"
+
+[[sources]]
+name = "libiconv"
+repo = "https://git.savannah.gnu.org/git/libiconv.git"
+tag = "v{version}"
+advisories = "nvd"
+cpe = "gnu:libiconv"
+
+[[sources]]
+name = "nghttp2"
+repo = "https://github.com/nghttp2/nghttp2"
+tag = "v{version}"
+advisories = "github"
+
+# The standard library is linked into Git's Rust code.
+[[sources]]
+name = "rust"
+repo = "https://github.com/rust-lang/rust"
+tag = "{version}"
+advisories = "github"
+
+# The release tarball bundles the TF-PSA-Crypto submodule, which the same advisories cover.
+[[sources]]
+name = "mbedtls"
+repo = "https://github.com/Mbed-TLS/mbedtls"
+tag = "mbedtls-{version}"
+advisories = "mbedtls"
+submodule = { path = "tf-psa-crypto", repo = "https://github.com/Mbed-TLS/TF-PSA-Crypto", tag = "v{version}" }
+
+# Advisory id and the reason it does not apply to our builds.
+[ignore]

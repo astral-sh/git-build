@@ -1,0 +1,121 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  # Cancel superseded PR runs. Queue main runs so each starts from the previous cache export.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  lint:
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check Prettier formatting
+        run: |
+          npm ci --ignore-scripts --no-audit
+          npm run format:check
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          # renovate: datasource=github-release-attachments depName=astral-sh/uv
+          version: "0.13.9"
+          checksum: "a7fbaff2b9a271d85c1bdb540941090fd1ce011797b4abeb48e4dcd39c2471d5"
+      - name: Check formatting, lint, and types
+        run: |
+          uv run --locked ruff format --check .
+          uv run --locked ruff check .
+          uv run --locked ty check
+      - name: Check that every Dockerfile pin is classified for the audit
+        run: uv run --locked src/audit-dependencies.py --check-dockerfile
+
+  build:
+    runs-on: ubuntu-26.04
+    env:
+      # Keep the archives and wheels as the only uploaded artifacts.
+      DOCKER_BUILD_SUMMARY: "false"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Create the Docker builder
+        run: |
+          # Use the same pinned BuildKit image as the release workflow.
+          docker buildx create --use --driver docker-container \
+            --driver-opt image=moby/buildkit:v0.35.1@sha256:baf6138eb8c37644800c7c913fba051e840ebb9ba13eaf92d92ef9a1712d0b4c
+      - name: Build archives and wheels
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          outputs: type=local,dest=dist
+          cache-from: type=gha
+          # Only main exports intermediate build layers. A failed export can be retried on the next run.
+          cache-to:
+            ${{ github.ref == 'refs/heads/main' &&
+            'type=gha,mode=max,ignore-error=true' || '' }}
+
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          # renovate: datasource=github-release-attachments depName=astral-sh/uv
+          version: "0.13.9"
+          checksum: "a7fbaff2b9a271d85c1bdb540941090fd1ce011797b4abeb48e4dcd39c2471d5"
+      - name: Upload archives and wheels
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: git-build
+          path: dist/
+          include-hidden-files: true
+          if-no-files-found: error
+          # The build outputs are already compressed.
+          compression-level: 0
+      # The build is reproducible, so an unchanged Linux archive has already passed the test suite.
+      # PRs see the entries that main saves.
+      - name: Check whether this Linux archive already passed the test suite
+        id: tested
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .git-test-suite-passed
+          key:
+            git-test-suite-${{ hashFiles('dist/git-*-linux-amd64.tar.zst',
+            'src/run-git-test-suite.py', '.github/workflows/ci.yml') }}
+          lookup-only: true
+      - name: Export the upstream Git test harness
+        if: steps.tested.outputs.cache-hit != 'true'
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          target: linux-amd64-test-harness
+          outputs: type=local,dest=${{ runner.temp }}/git-test-harness
+          cache-from: type=gha
+      - name: Run the upstream Git test suite
+        if: steps.tested.outputs.cache-hit != 'true'
+        env:
+          # The upstream test checks the runner's curl for SPNEGO support.
+          # This produces a false positive for the packaged libcurl.
+          GIT_SKIP_TESTS: t5563.18
+        # The tests often wait instead of using the CPU. Twice the runner's 4 CPUs keeps them busy.
+        run: |
+          uv run --locked --no-dev --python 3.15 src/run-git-test-suite.py --jobs 8 \
+            --build dist/git-*-linux-amd64.tar.zst \
+            --source "$RUNNER_TEMP/git-test-harness/git-source"
+          touch .git-test-suite-passed
+      - name: Record that this Linux archive passed the test suite
+        if: steps.tested.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .git-test-suite-passed
+          key: ${{ steps.tested.outputs.cache-primary-key }}
+
+  smoke-test:
+    needs: build
+    uses: $/.github/workflows/smoke-test.yml
+    with:
+      artifact: git-build
