@@ -119,3 +119,23 @@ prerequisite checks the host's `curl`, not the packaged curl.
 The Git logo is adapted from Jason Long’s
 [original artwork](https://git-scm.com/community/logos)
 ([CC BY 3.0 Unported](https://creativecommons.org/licenses/by/3.0/)).
+
+## License
+
+You can use the build and packaging code under either the [MIT](LICENSE-MIT) or
+[Apache 2.0](LICENSE-APACHE) license.
+
+The Git binaries in the archives and wheels are licensed under the
+[GNU General Public License, version 2 only](https://github.com/git/git/blob/master/COPYING).
+The bundled dependencies have their own licenses:
+
+| Library                 | License                               |
+| ----------------------- | ------------------------------------- |
+| Expat, nghttp2          | MIT                                   |
+| libcurl                 | curl license                          |
+| GNU libiconv            | LGPL 2.1 or later                     |
+| LLVM libunwind          | Apache 2.0 with LLVM exceptions       |
+| Mbed TLS, TF-PSA-Crypto | Apache 2.0 or GPL 2.0 (or later)      |
+| PCRE2                   | BSD 3-Clause with the PCRE2 exception |
+| Rust standard library   | MIT or Apache 2.0                     |
+| zlib                    | zlib license                          |
