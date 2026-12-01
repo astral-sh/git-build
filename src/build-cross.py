@@ -74,6 +74,8 @@ def cmake_install(archive: str, *options: str, env: dict[str, str]) -> None:
     # Release keeps Zig's debug sanitizer runtime out of the static libraries.
     run(
         "cmake",
+        "-G",
+        "Ninja",
         "-S",
         source,
         "-B",
@@ -227,8 +229,11 @@ def main() -> None:
 
     # Use bounded parallelism for GNU Make and CMake when the caller leaves it unset.
     env = os.environ.copy()
+    jobs = os.process_cpu_count() or 1
     if not env.get("MAKEFLAGS"):
-        env["MAKEFLAGS"] = f"-j{os.process_cpu_count() or 1}"
+        env["MAKEFLAGS"] = f"-j{jobs}"
+    if not env.get("CMAKE_BUILD_PARALLEL_LEVEL"):
+        env["CMAKE_BUILD_PARALLEL_LEVEL"] = str(jobs)
     output.mkdir(exist_ok=True)
     WORK.mkdir(exist_ok=True)
 

@@ -3,7 +3,7 @@
 
 Downloads the files pinned in the Dockerfile into a build directory and runs the same build
 scripts there. The build tools that the Dockerfile installs from Ubuntu (binutils, bzip2, cmake,
-gettext, libc6-dev, make, xz-utils, zstd) need to be installed on the host.
+gettext, libc6-dev, make, ninja-build, xz-utils, zstd) need to be installed on the host.
 """
 
 import argparse
@@ -19,7 +19,18 @@ from pathlib import Path
 ROOT = Path(__file__).parent.parent
 SRC = ROOT.joinpath("src")
 # From the Ubuntu packages that the Dockerfile installs, and cmp from the base image.
-HOST_TOOLS = ("bzip2", "cmake", "cmp", "make", "msgfmt", "readelf", "tar", "xz", "zstd")
+HOST_TOOLS = (
+    "bzip2",
+    "cmake",
+    "cmp",
+    "make",
+    "msgfmt",
+    "ninja",
+    "readelf",
+    "tar",
+    "xz",
+    "zstd",
+)
 # The source archives of each platform, by their name in the Dockerfile.
 SOURCES = {
     "linux": (
@@ -157,8 +168,9 @@ def main() -> None:
         "GIT_VERSION": pins["GIT_VERSION"],
         "MACOS_SDK_DARWIN_RELEASE": pins["MACOS_SDK_DARWIN_RELEASE"],
     }
-    if makeflags := os.environ.get("MAKEFLAGS"):
-        env["MAKEFLAGS"] = makeflags
+    for name in ("MAKEFLAGS", "CMAKE_BUILD_PARALLEL_LEVEL"):
+        if value := os.environ.get(name):
+            env[name] = value
 
     def run(*command: str | Path) -> None:
         # Docker builds with this umask, which ends up in the file modes of the archives.

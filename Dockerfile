@@ -70,7 +70,7 @@ RUN set -eu; \
     apt-get -o "$apt_ca" -o "$apt_retries" update --error-on=any; \
     # Keep optional recommended packages out of the pinned build environment.
     DEBIAN_FRONTEND=noninteractive apt-get -o "$apt_ca" -o "$apt_retries" install -y --no-install-recommends \
-        binutils bzip2 cmake gettext libc6-dev make xz-utils zstd; \
+        binutils bzip2 cmake gettext libc6-dev make ninja-build xz-utils zstd; \
     rm -rf /var/lib/apt/lists/* /tmp/ca-bootstrap /tmp/ca-certificates.deb /tmp/snapshot-ca.crt
 
 ARG ZIG_VERSION
@@ -116,6 +116,7 @@ COPY src/build-cross.py /tools/
 ARG SOURCE_PATH
 # Allow callers to cap build parallelism. The script otherwise uses the available CPU count.
 ARG MAKEFLAGS
+ARG CMAKE_BUILD_PARALLEL_LEVEL
 
 FROM cross-inputs AS curl-inputs
 
