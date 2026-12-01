@@ -43,8 +43,7 @@ jobs:
 
   build:
     outputs:
-      suite-passed: ${{ steps.suite.outputs.cache-hit }}
-      suite-key: ${{ steps.suite.outputs.cache-primary-key }}
+      cached: ${{ steps.cache.outputs.cached }}
     runs-on:
       ${{ github.repository_owner == 'astral-sh' &&
       'github-ubuntu-24.04-x86_64-4' || 'ubuntu-26.04' }}
@@ -65,41 +64,39 @@ jobs:
         with:
           context: .
           target: ci
-          outputs: type=local,dest=build
+          outputs: type=local,dest=${{ runner.temp }}/build
           cache-from: type=gha
           # Only main exports intermediate build layers. A failed export can be retried on the next run.
           cache-to:
             ${{ github.ref == 'refs/heads/main' &&
             'type=gha,mode=max,ignore-error=true' || '' }}
 
-      - name: Check whether these builds passed the upstream suite on main
-        id: suite
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: .git-test-suite-passed
-          key: |-
-            git-test-suite-main-${{ hashFiles(
-              'build/**/*.tar.zst',
-              'src/run-git-test-suite.py',
-              '.github/workflows/ci.yml'
-            ) }}
-          lookup-only: true
+      - name: Check for a cached build from main
+        id: cache
+        shell: bash
+        run: |
+          # Only main exports layers. Check whether the last ci step was cached.
+          if docker buildx history logs --progress rawjson 2>&1 |
+            jq -r '.vertexes[]? | select(.cached) | .name' |
+            grep '^\[ci 3/3\]'; then
+            echo "cached=true" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Upload archives and wheels
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: git-build
-          path: build/dist/
+          path: ${{ runner.temp }}/build/dist/
           include-hidden-files: true
           if-no-files-found: error
           # The build outputs are already compressed.
           compression-level: 0
       - name: Upload the test harnesses separately from the release assets
-        if: steps.suite.outputs.cache-hit != 'true'
+        if: steps.cache.outputs.cached != 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: git-test-harnesses
-          path: build/harnesses/
+          path: ${{ runner.temp }}/build/harnesses/
           if-no-files-found: error
           # The harnesses are already compressed.
           compression-level: 0
@@ -113,7 +110,7 @@ jobs:
 
   test:
     needs: [build, smoke-test]
-    if: needs.build.outputs.suite-passed != 'true'
+    if: needs.build.outputs.cached != 'true'
     name: Git test suite ${{ matrix.target }}
     runs-on: ${{ matrix.runner }}
     strategy:
@@ -218,10 +215,3 @@ jobs:
           contains(needs.*.result, 'failure') ||
           contains(needs.*.result, 'cancelled')
         run: exit 1
-      - run: touch .git-test-suite-passed
-      - name: Cache the passing result on main
-        if: github.ref == 'refs/heads/main' && needs.test.result == 'success'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: .git-test-suite-passed
-          key: ${{ needs.build.outputs.suite-key }}
