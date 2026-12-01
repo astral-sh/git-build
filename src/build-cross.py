@@ -229,11 +229,14 @@ def main() -> None:
 
     # Use bounded parallelism for GNU Make and CMake when the caller leaves it unset.
     env = os.environ.copy()
-    jobs = env.get("BUILD_JOBS") or str(os.process_cpu_count() or 1)
-    if not jobs.isascii() or not jobs.isdecimal() or int(jobs) < 1:
-        parser.error("BUILD_JOBS must be a positive integer")
+    try:
+        jobs = int(env.get("BUILD_JOBS") or os.process_cpu_count() or 1)
+    except ValueError:
+        parser.error("BUILD_JOBS must be an integer")
+    if jobs < 1:
+        parser.error("BUILD_JOBS must be positive")
     env["MAKEFLAGS"] = f"-j{jobs}"
-    env["CMAKE_BUILD_PARALLEL_LEVEL"] = jobs
+    env["CMAKE_BUILD_PARALLEL_LEVEL"] = str(jobs)
     output.mkdir(exist_ok=True)
     WORK.mkdir(exist_ok=True)
 
