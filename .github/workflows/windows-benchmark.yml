@@ -10,21 +10,25 @@ permissions:
 
 jobs:
   probe:
-    name: Probe ${{ matrix.target }}
+    name: Probe ${{ matrix.runner }}
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: ${{ matrix.timeout }}
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
         include:
           - target: windows-amd64
             runner: windows-2025
-            timeout: 15
+            mode: paired
+          - target: windows-amd64
+            runner: github-windows-2025-x86_64-8
+            mode: calibration
           - target: windows-arm64
-            runner: windows-11-arm
-            timeout: 6
+            runner: github-windows-11-aarch64-8
+            mode: calibration
     env:
       TARGET: ${{ matrix.target }}
+      MODE: ${{ matrix.mode }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -47,7 +51,7 @@ jobs:
           path: harnesses/
           run-id: 46473466084
           github-token: ${{ github.token }}
-      - name: Check test prerequisites and compare temporary directories
+      - name: Measure the upstream scripts
         shell: bash
         run: |
           tap=$(mktemp -d)
@@ -58,14 +62,43 @@ jobs:
           export TMPDIR="$RUNNER_TEMP"
           type perl prove ssh-keygen
           python -m tarfile -e "harnesses/$TARGET.tar.zst" git-source
-          python src/run-git-test-suite.py --jobs 2 \
-            --build dist/git-*-"$TARGET".tar.zst --source git-source \
-            t0213-trace2-ancestry.sh t7031-verify-tag-signed-ssh.sh | tee preflight.log
-          # Ensure the prerequisites actually enabled all ancestry and SSH checks.
-          logs=$(sed -n 's/^Test logs and failed repositories: //p' preflight.log | tr -d '\r')
-          results="$(cygpath -u "$logs")/test-results"
-          test "$(grep -cE '^ok [0-9]+ - ' "$results/t0213-trace2-ancestry.out")" = 5
-          test "$(grep -cE '^ok [0-9]+ - ' "$results/t7031-verify-tag-signed-ssh.out")" = 14
-          if [[ "$TARGET" == windows-amd64 ]]; then
+          echo "Runner CPUs $NUMBER_OF_PROCESSORS, temp $TMPDIR"
+          if [[ "$MODE" == paired ]]; then
             python paired.py
+            exit
           fi
+          # 50 complete scripts across four runtime strata from the original hosted jobs.
+          tests=(
+            t3701-add-interactive.sh t0003-attributes.sh
+            t3452-history-split.sh t4218-log-graph-indentation.sh
+            t1016-compatObjectFormat.sh t0300-credentials.sh
+            t4034-diff-words.sh t4203-mailmap.sh
+            t6601-path-walk.sh t1002-read-tree-m-u-2way.sh
+            t4301-merge-tree-write-tree.sh t4038-diff-combined.sh
+            t3507-cherry-pick-conflict.sh t5407-post-rewrite-hook.sh
+            t6112-rev-list-filters-objects.sh t1701-racy-split-index.sh
+            t6017-rev-list-stdin.sh t0014-alias.sh
+            t4129-apply-samemode.sh t0211-trace2-perf.sh
+            t6430-merge-recursive.sh t1700-split-index.sh
+            t5705-session-id-in-capabilities.sh t3007-ls-files-recurse-submodules.sh
+            t1464-refs-delete.sh t5534-push-signed.sh
+            t5328-commit-graph-64bit-time.sh t5409-colorize-remote-messages.sh
+            t4027-diff-submodule.sh t5605-clone-local.sh
+            t4030-diff-textconv.sh t4051-diff-function-context.sh
+            t0033-safe-directory.sh t5323-pack-redundant.sh
+            t3429-rebase-edit-todo.sh t2026-checkout-pathspec-file.sh
+            t2072-restore-pathspec-file.sh t0081-find-pack.sh
+            t0026-eol-config.sh t6099-merge-base-side-exhaustion.sh
+            t7005-editor.sh t5610-clone-detached.sh
+            t5001-archive-attr.sh t5306-pack-nobase.sh
+            t2025-checkout-no-overlay.sh t4130-apply-criss-cross-rename.sh
+            t1513-rev-parse-prefix.sh t4009-diff-rename-4.sh
+            t2104-update-index-skip-worktree.sh t5554-noop-fetch-negotiator.sh
+          )
+          status=0
+          for jobs in 8 16; do
+            echo "Measuring with $jobs workers"
+            python src/run-git-test-suite.py --jobs "$jobs" \
+              --build dist/git-*-"$TARGET".tar.zst --source git-source "${tests[@]}" || status=1
+          done
+          exit "$status"
