@@ -17,14 +17,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - target: windows-amd64
-            runner: windows-2025
-            mode: paired
-          - target: windows-amd64
-            runner: github-windows-2025-x86_64-8
+          - target: windows-arm64
+            runner: github-windows-11-aarch64-16
             mode: calibration
           - target: windows-arm64
-            runner: github-windows-11-aarch64-8
+            runner: github-windows-11-aarch64-32
             mode: calibration
     env:
       TARGET: ${{ matrix.target }}
@@ -96,7 +93,7 @@ jobs:
             t2104-update-index-skip-worktree.sh t5554-noop-fetch-negotiator.sh
           )
           status=0
-          for jobs in 8 16; do
+          for jobs in "$NUMBER_OF_PROCESSORS"; do
             echo "Measuring with $jobs workers"
             python src/run-git-test-suite.py --jobs "$jobs" \
               --build dist/git-*-"$TARGET".tar.zst --source git-source "${tests[@]}" || status=1
