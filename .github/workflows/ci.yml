@@ -75,10 +75,10 @@ jobs:
         id: cache
         shell: bash
         run: |
-          # Only main exports layers. Check whether the last ci step was cached.
+          # Only main exports layers. BuildKit labels the last step of the ci stage [ci N/N].
           if docker buildx history logs --progress rawjson 2>&1 |
             jq -r '.vertexes[]? | select(.cached) | .name' |
-            grep '^\[ci 3/3\]'; then
+            grep -E '^\[ci ([0-9]+)/\1\]'; then
             echo "cached=true" >> "$GITHUB_OUTPUT"
           fi
 
