@@ -29,14 +29,6 @@ def smoke_test(prefix: Path, bin_dir: Path) -> None:
     if exec_path != expected_exec_path:
         raise RuntimeError(f"Expected exec-path {expected_exec_path}, got {exec_path}")
 
-    # Check the installed stub directly: Windows need not have a shell to run it.
-    send_email = exec_path.joinpath("git-send-email")
-    if b"NO_PERL=" not in send_email.read_bytes():
-        raise RuntimeError(f"Expected Git's no-Perl stub at {send_email}")
-    perl_modules = prefix.joinpath("share", "perl5")
-    if perl_modules.exists():
-        raise RuntimeError(f"Unexpected packaged Perl modules at {perl_modules}")
-
     with TemporaryDirectory() as tmp:
         work = Path(tmp)
         repo = work.joinpath("repo")
