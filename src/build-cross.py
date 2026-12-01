@@ -4,6 +4,7 @@ import os
 import shlex
 import shutil
 import subprocess
+import tarfile
 from pathlib import Path
 
 from build_config import LICENSE_DIR, MACOS_DEPLOYMENT_TARGET
@@ -28,6 +29,11 @@ parser.add_argument(
     type=Path,
     required=True,
     help="Holds the inputs and the toolchain, and receives the build trees and the archive",
+)
+parser.add_argument(
+    "--test-harness-dir",
+    type=Path,
+    help="Also pack the built Git test harness for use on the target platform",
 )
 ARGS = parser.parse_args()
 INPUTS = ARGS.build_dir.joinpath("inputs")
@@ -215,6 +221,30 @@ def build_windows_dependencies(
         # Omit translated Git messages and avoid a target gettext dependency.
         "NO_GETTEXT=YesPlease",
     ]
+
+
+def pack_test_harness(source: Path, destination: Path) -> None:
+    # The upstream harness sets GIT_BUILD_DIR before loading its build options.
+    options = source.joinpath("GIT-BUILD-OPTIONS")
+    build_dir = '"$GIT_BUILD_DIR"'
+    contents = options.read_text(encoding="utf-8")
+    contents = contents.replace(f"='{source}'", f"={build_dir}")
+    contents = contents.replace(f"='{source}/", f"={build_dir}'/")
+    options.write_text(contents, encoding="utf-8")
+
+    def exclude_build_artifacts(member: tarfile.TarInfo) -> tarfile.TarInfo | None:
+        # The tests only need the linked programs and their sources.
+        path = Path(member.name)
+        if path.suffix in {".o", ".a"} or path.name in {".depend", "target"}:
+            return None
+        return member
+
+    destination.mkdir(parents=True, exist_ok=True)
+    with tarfile.open(
+        destination.joinpath(f"{ARGS.target}.tar.zst"), "w:zst"
+    ) as archive:
+        for entry in sorted(source.iterdir()):
+            archive.add(entry, arcname=entry.name, filter=exclude_build_artifacts)
 
 
 def main() -> None:
@@ -419,6 +449,9 @@ set(CMAKE_FIND_ROOT_PATH_MODE_PACKAGE ONLY)
         "--",
         *sorted(entry.name for entry in stage.iterdir()),
     )
+
+    if ARGS.test_harness_dir:
+        pack_test_harness(source, ARGS.test_harness_dir)
 
 
 if __name__ == "__main__":
