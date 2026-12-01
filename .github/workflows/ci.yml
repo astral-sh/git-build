@@ -121,7 +121,7 @@ jobs:
           - target: windows-arm64
             runner:
               ${{ github.repository_owner == 'astral-sh' &&
-              'github-windows-11-aarch64-8' || 'windows-11-arm' }}
+              'github-windows-11-aarch64-32' || 'windows-11-arm' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -176,8 +176,8 @@ jobs:
             export GIT_SKIP_TESTS=t0060.220
           fi
           python -m tarfile -e "harnesses/$TARGET.tar.zst" git-source
-          # The tests often wait instead of using the CPU.
-          python src/run-git-test-suite.py --jobs 8 \
+          # Use one worker per Windows CPU. On Unix, eight workers overlap I/O waits.
+          python src/run-git-test-suite.py --jobs "${NUMBER_OF_PROCESSORS:-8}" \
             --build dist/git-*-"$TARGET".tar.zst --source git-source
           touch .git-test-suite-passed
       - name: Record that this archive passed the test suite

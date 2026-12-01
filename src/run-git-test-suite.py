@@ -77,6 +77,11 @@ def run_tests(
     available_tests = sorted(
         path.name for path in tests_dir.glob("t[0-9][0-9][0-9][0-9]-*.sh")
     )
+    if os.name == "nt":
+        # Git's Windows CI starts larger scripts first to keep workers busy near the end.
+        available_tests.sort(
+            key=lambda name: tests_dir.joinpath(name).stat().st_size, reverse=True
+        )
     if not available_tests:
         parser.error(f"no Git shell tests found in {tests_dir}")
     suffix = git.suffix
