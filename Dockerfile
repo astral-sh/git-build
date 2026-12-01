@@ -144,15 +144,17 @@ ARG RUST_STD_WINDOWS_AMD64_SHA256
 ADD --checksum=sha256:${RUST_STD_WINDOWS_AMD64_SHA256} \
     https://static.rust-lang.org/dist/rust-std-${RUST_VERSION}-x86_64-pc-windows-gnullvm.tar.xz /build/inputs/rust-std.tar.xz
 # Compile with networking disabled after the declared inputs have been fetched.
-# Remove the build trees so that the cached layer holds only the archive.
-RUN --network=none /build/toolchain/python/bin/python3 /tools/build-cross.py --build-dir /build windows-amd64 && \
+# Pack the test harness before removing the build trees from the cached layer.
+RUN --network=none /build/toolchain/python/bin/python3 /tools/build-cross.py \
+    --build-dir /build --test-harness-dir /build/harnesses windows-amd64 && \
     rm -rf /build/work /build/stage /build/target-libs /root/.cache/zig "$SOURCE_PATH"
 
 FROM windows-toolchain AS windows-arm64-build
 ARG RUST_STD_WINDOWS_ARM64_SHA256
 ADD --checksum=sha256:${RUST_STD_WINDOWS_ARM64_SHA256} \
     https://static.rust-lang.org/dist/rust-std-${RUST_VERSION}-aarch64-pc-windows-gnullvm.tar.xz /build/inputs/rust-std.tar.xz
-RUN --network=none /build/toolchain/python/bin/python3 /tools/build-cross.py --build-dir /build windows-arm64 && \
+RUN --network=none /build/toolchain/python/bin/python3 /tools/build-cross.py \
+    --build-dir /build --test-harness-dir /build/harnesses windows-arm64 && \
     rm -rf /build/work /build/stage /build/target-libs /root/.cache/zig "$SOURCE_PATH"
 
 FROM scratch AS macos-sdk
@@ -211,6 +213,8 @@ COPY --from=linux-amd64-build /build/harnesses/ /
 COPY --from=linux-arm64-build /build/harnesses/ /
 COPY --from=macos-amd64-build /build/harnesses/ /
 COPY --from=macos-arm64-build /build/harnesses/ /
+COPY --from=windows-amd64-build /build/harnesses/ /
+COPY --from=windows-arm64-build /build/harnesses/ /
 
 # The local test runner expects an unpacked source tree alongside the archive.
 FROM linux-amd64-build AS linux-amd64-relocatable-source

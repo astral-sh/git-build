@@ -114,6 +114,14 @@ jobs:
             runner: macos-15-intel
           - target: macos-arm64
             runner: macos-15
+          - target: windows-amd64
+            runner:
+              ${{ github.repository_owner == 'astral-sh' &&
+              'github-windows-2025-x86_64-8' || 'windows-2025' }}
+          - target: windows-arm64
+            runner:
+              ${{ github.repository_owner == 'astral-sh' &&
+              'github-windows-11-aarch64-8' || 'windows-11-arm' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -147,11 +155,26 @@ jobs:
           path: harnesses/
       - name: Run the upstream Git test suite
         if: steps.tested.outputs.cache-hit != 'true'
+        shell: bash
         env:
           TARGET: ${{ matrix.target }}
           # On Linux the host curl advertises SPNEGO, but the packaged libcurl does not.
           GIT_SKIP_TESTS: ${{ runner.os == 'Linux' && 't5563.18' || '' }}
         run: |
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            # Git Bash ships prove but omits its TAP modules. Strawberry provides them.
+            tap=$(mktemp -d)
+            cp -r /c/Strawberry/perl/lib/TAP "$tap/"
+            export PERL5LIB="$tap"
+            # Keep the MSYS path intact when passing it through native Python to prove.
+            export MSYS2_ENV_CONV_EXCL=PERL5LIB
+            # Use Git Bash's ssh-keygen (Windows OpenSSH hangs on /dev/null) and prove.
+            export PATH="/usr/bin:/usr/bin/core_perl:$PATH"
+            # Put the extracted Git and the test repositories on the runner's work drive.
+            export TMPDIR="$RUNNER_TEMP"
+            # This check expects Git for Windows’ bundled MSYS2 installation.
+            export GIT_SKIP_TESTS=t0060.220
+          fi
           python -m tarfile -e "harnesses/$TARGET.tar.zst" git-source
           # The tests often wait instead of using the CPU.
           python src/run-git-test-suite.py --jobs 8 \
