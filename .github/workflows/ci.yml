@@ -65,36 +65,31 @@ jobs:
         with:
           context: .
           target: ci
-          outputs: type=local,dest=${{ runner.temp }}/build
+          outputs: type=local,dest=build
           cache-from: type=gha
           # Only main exports intermediate build layers. A failed export can be retried on the next run.
           cache-to:
             ${{ github.ref == 'refs/heads/main' &&
             'type=gha,mode=max,ignore-error=true' || '' }}
 
-      - name: Hash the archives and harnesses used by the upstream suite
-        id: suite-inputs
-        working-directory: ${{ runner.temp }}/build
-        shell: bash
-        run: |
-          digest=$(sha256sum dist/git-*.tar.zst harnesses/*.tar.zst | sha256sum)
-          echo "digest=${digest%% *}" >> "$GITHUB_OUTPUT"
       - name: Check whether all targets already passed the upstream suite
         id: suite
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .git-test-suite-passed
-          key:
-            git-test-suite-all-${{ steps.suite-inputs.outputs.digest }}-${{
-            hashFiles('src/run-git-test-suite.py', '.github/workflows/ci.yml')
-            }}
+          key: |-
+            git-test-suite-all-${{ hashFiles(
+              'build/**/*.tar.zst',
+              'src/run-git-test-suite.py',
+              '.github/workflows/ci.yml'
+            ) }}
           lookup-only: true
 
       - name: Upload archives and wheels
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: git-build
-          path: ${{ runner.temp }}/build/dist/
+          path: build/dist/
           include-hidden-files: true
           if-no-files-found: error
           # The build outputs are already compressed.
@@ -104,7 +99,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: git-test-harnesses
-          path: ${{ runner.temp }}/build/harnesses/
+          path: build/harnesses/
           if-no-files-found: error
           # The harnesses are already compressed.
           compression-level: 0
