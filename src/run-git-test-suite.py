@@ -122,6 +122,7 @@ def run_tests(
         "prove",
         # Ignore local prove settings so the runner controls test selection and execution.
         "--norc",
+        "--timer",
         "--jobs",
         str(args.jobs),
         "--exec",

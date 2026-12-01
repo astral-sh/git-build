@@ -21,10 +21,14 @@ jobs:
       matrix:
         include:
           - target: linux-amd64
-            runner: ubuntu-26.04
+            runner:
+              ${{ github.repository_owner == 'astral-sh' &&
+              'github-ubuntu-24.04-x86_64-4' || 'ubuntu-26.04' }}
             platform: linux/amd64
           - target: linux-arm64
-            runner: ubuntu-26.04-arm
+            runner:
+              ${{ github.repository_owner == 'astral-sh' &&
+              'github-ubuntu-24.04-aarch64-4' || 'ubuntu-26.04-arm' }}
             platform: linux/arm64
           - target: macos-amd64
             runner: macos-15-intel

@@ -14,8 +14,12 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # Use Astral's separate runner pool to avoid the shared GitHub concurrency limit.
+  # Forks can use the standard GitHub-hosted runners.
   lint:
-    runs-on: ubuntu-26.04
+    runs-on:
+      ${{ github.repository_owner == 'astral-sh' &&
+      'github-ubuntu-24.04-x86_64-4' || 'ubuntu-26.04' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -38,9 +42,11 @@ jobs:
         run: uv run --locked src/audit-dependencies.py --check-dockerfile
 
   build:
-    runs-on: ubuntu-26.04
+    runs-on:
+      ${{ github.repository_owner == 'astral-sh' &&
+      'github-ubuntu-24.04-x86_64-4' || 'ubuntu-26.04' }}
     env:
-      # Keep the archives and wheels as the only uploaded artifacts.
+      # Skip the Docker build record.
       DOCKER_BUILD_SUMMARY: "false"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -51,68 +57,36 @@ jobs:
           # Use the same pinned BuildKit image as the release workflow.
           docker buildx create --use --driver docker-container \
             --driver-opt image=moby/buildkit:v0.35.1@sha256:baf6138eb8c37644800c7c913fba051e840ebb9ba13eaf92d92ef9a1712d0b4c
-      - name: Build archives and wheels
+      - name: Build archives, wheels, and test harnesses
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
-          outputs: type=local,dest=dist
+          target: ci
+          outputs: type=local,dest=${{ runner.temp }}/build
           cache-from: type=gha
           # Only main exports intermediate build layers. A failed export can be retried on the next run.
           cache-to:
             ${{ github.ref == 'refs/heads/main' &&
             'type=gha,mode=max,ignore-error=true' || '' }}
 
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
-        with:
-          # renovate: datasource=github-release-attachments depName=astral-sh/uv
-          version: "0.13.9"
-          checksum: "a7fbaff2b9a271d85c1bdb540941090fd1ce011797b4abeb48e4dcd39c2471d5"
       - name: Upload archives and wheels
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: git-build
-          path: dist/
+          path: ${{ runner.temp }}/build/dist/
           include-hidden-files: true
           if-no-files-found: error
           # The build outputs are already compressed.
           compression-level: 0
-      # The build is reproducible, so an unchanged Linux archive has already passed the test suite.
-      # PRs see the entries that main saves.
-      - name: Check whether this Linux archive already passed the test suite
-        id: tested
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - name: Upload the test harnesses separately from the release assets
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          path: .git-test-suite-passed
-          key:
-            git-test-suite-${{ hashFiles('dist/git-*-linux-amd64.tar.zst',
-            'src/run-git-test-suite.py', '.github/workflows/ci.yml') }}
-          lookup-only: true
-      - name: Export the upstream Git test harness
-        if: steps.tested.outputs.cache-hit != 'true'
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: .
-          target: linux-amd64-test-harness
-          outputs: type=local,dest=${{ runner.temp }}/git-test-harness
-          cache-from: type=gha
-      - name: Run the upstream Git test suite
-        if: steps.tested.outputs.cache-hit != 'true'
-        env:
-          # The upstream test checks the runner's curl for SPNEGO support.
-          # This produces a false positive for the packaged libcurl.
-          GIT_SKIP_TESTS: t5563.18
-        # The tests often wait instead of using the CPU. Twice the runner's 4 CPUs keeps them busy.
-        run: |
-          uv run --locked --no-dev --python 3.15 src/run-git-test-suite.py --jobs 8 \
-            --build dist/git-*-linux-amd64.tar.zst \
-            --source "$RUNNER_TEMP/git-test-harness/git-source"
-          touch .git-test-suite-passed
-      - name: Record that this Linux archive passed the test suite
-        if: steps.tested.outputs.cache-hit != 'true'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: .git-test-suite-passed
-          key: ${{ steps.tested.outputs.cache-primary-key }}
+          name: git-test-harnesses
+          path: ${{ runner.temp }}/build/harnesses/
+          if-no-files-found: error
+          # The harnesses are already compressed.
+          compression-level: 0
+          retention-days: 1
 
   smoke-test:
     needs: build
@@ -120,8 +94,80 @@ jobs:
     with:
       artifact: git-build
 
+  test:
+    needs: smoke-test
+    name: Git test suite ${{ matrix.target }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: linux-amd64
+            runner:
+              ${{ github.repository_owner == 'astral-sh' &&
+              'github-ubuntu-24.04-x86_64-4' || 'ubuntu-26.04' }}
+          - target: linux-arm64
+            runner:
+              ${{ github.repository_owner == 'astral-sh' &&
+              'github-ubuntu-24.04-aarch64-4' || 'ubuntu-26.04-arm' }}
+          - target: macos-amd64
+            runner: macos-15-intel
+          - target: macos-arm64
+            runner: macos-15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: git-build
+          path: dist/
+
+      # The build is reproducible. PRs can reuse a passing result from main for the same archive.
+      - name: Check whether this archive already passed the test suite
+        id: tested
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .git-test-suite-passed
+          key:
+            git-test-suite-${{ matrix.target }}-${{
+            hashFiles(format('dist/git-*-{0}.tar.zst', matrix.target),
+            'src/run-git-test-suite.py', 'src/build-cross.py', 'Dockerfile',
+            '.github/workflows/ci.yml') }}
+          lookup-only: true
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        if: steps.tested.outputs.cache-hit != 'true'
+        with:
+          python-version: "3.15.2"
+          architecture: ${{ runner.arch == 'ARM64' && 'arm64' || 'x64' }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: steps.tested.outputs.cache-hit != 'true'
+        with:
+          name: git-test-harnesses
+          path: harnesses/
+      - name: Run the upstream Git test suite
+        if: steps.tested.outputs.cache-hit != 'true'
+        env:
+          TARGET: ${{ matrix.target }}
+          # On Linux the host curl advertises SPNEGO, but the packaged libcurl does not.
+          GIT_SKIP_TESTS: ${{ runner.os == 'Linux' && 't5563.18' || '' }}
+        run: |
+          python -m tarfile -e "harnesses/$TARGET.tar.zst" git-source
+          # The tests often wait instead of using the CPU.
+          python src/run-git-test-suite.py --jobs 8 \
+            --build dist/git-*-"$TARGET".tar.zst --source git-source
+          touch .git-test-suite-passed
+      - name: Record that this archive passed the test suite
+        if: steps.tested.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .git-test-suite-passed
+          key: ${{ steps.tested.outputs.cache-primary-key }}
+
   zizmor:
-    runs-on: ubuntu-26.04
+    runs-on:
+      ${{ github.repository_owner == 'astral-sh' &&
+      'github-ubuntu-24.04-x86_64-4' || 'ubuntu-26.04' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -134,8 +180,10 @@ jobs:
   required:
     name: all required jobs passed
     if: always()
-    needs: [lint, build, smoke-test, zizmor]
-    runs-on: ubuntu-26.04
+    needs: [lint, build, smoke-test, test, zizmor]
+    runs-on:
+      ${{ github.repository_owner == 'astral-sh' &&
+      'github-ubuntu-24.04-x86_64-2' || 'ubuntu-26.04' }}
     permissions: {}
     steps:
       - name: Check required jobs
