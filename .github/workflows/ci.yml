@@ -114,6 +114,16 @@ jobs:
             runner: macos-15-intel
           - target: macos-arm64
             runner: macos-15
+          - target: windows-amd64
+            runner:
+              ${{ github.repository_owner == 'astral-sh' &&
+              'github-windows-2025-x86_64-8' || 'windows-2025' }}
+          - target: windows-arm64
+            # Git Bash runs under x64 emulation on ARM64. The extra cores let us
+            # finish the full suite in one job within an hour.
+            runner:
+              ${{ github.repository_owner == 'astral-sh' &&
+              'github-windows-11-aarch64-32' || 'windows-11-arm' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -147,14 +157,35 @@ jobs:
           path: harnesses/
       - name: Run the upstream Git test suite
         if: steps.tested.outputs.cache-hit != 'true'
+        shell: bash
         env:
           TARGET: ${{ matrix.target }}
           # On Linux the host curl advertises SPNEGO, but the packaged libcurl does not.
           GIT_SKIP_TESTS: ${{ runner.os == 'Linux' && 't5563.18' || '' }}
         run: |
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            # Git Bash's prove needs TAP modules missing from its Perl installation.
+            # Take only TAP from Strawberry so MSYS Perl uses its own core modules.
+            tap=$(mktemp -d)
+            cp -r /c/Strawberry/perl/lib/TAP "$tap/"
+            export PERL5LIB="$tap"
+            # MSYS normally converts paths for native Python. PERL5LIB is for MSYS
+            # Perl, which would split a Windows path at the drive letter's colon.
+            export MSYS2_ENV_CONV_EXCL=PERL5LIB
+            # The SSH signing tests hang when Windows ssh-keygen reads from /dev/null.
+            # Prefer MSYS ssh-keygen and the prove script that uses MSYS Perl.
+            export PATH="/usr/bin:/usr/bin/core_perl:$PATH"
+            # Tests that repeatedly create and check out repositories run faster on
+            # the standard x64 runner's work drive than in its default temp directory.
+            export TMPDIR="$RUNNER_TEMP"
+            # t0060.220 checks how Git sets PATH and MSYSTEM for a bundled MSYS2
+            # installation. Our standalone archive relies on the caller's tools.
+            export GIT_SKIP_TESTS=t0060.220
+          fi
           python -m tarfile -e "harnesses/$TARGET.tar.zst" git-source
-          # The tests often wait instead of using the CPU.
-          python src/run-git-test-suite.py --jobs 8 \
+          # Extra workers beyond the CPU count give little speedup on Windows.
+          # On Unix, eight workers keep the CPUs busy while other scripts wait for I/O.
+          python src/run-git-test-suite.py --jobs "${NUMBER_OF_PROCESSORS:-8}" \
             --build dist/git-*-"$TARGET".tar.zst --source git-source
           touch .git-test-suite-passed
       - name: Record that this archive passed the test suite
