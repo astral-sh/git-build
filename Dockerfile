@@ -144,7 +144,7 @@ ARG RUST_STD_WINDOWS_AMD64_SHA256
 ADD --checksum=sha256:${RUST_STD_WINDOWS_AMD64_SHA256} \
     https://static.rust-lang.org/dist/rust-std-${RUST_VERSION}-x86_64-pc-windows-gnullvm.tar.xz /build/inputs/rust-std.tar.xz
 # Compile with networking disabled after the declared inputs have been fetched.
-# Pack the test harness before removing the build trees from the cached layer.
+# Keep the cached layer small. CI only needs the release archive and the packed harness.
 RUN --network=none /build/toolchain/python/bin/python3 /tools/build-cross.py \
     --build-dir /build --test-harness-dir /build/harnesses windows-amd64 && \
     rm -rf /build/work /build/stage /build/target-libs /root/.cache/zig "$SOURCE_PATH"

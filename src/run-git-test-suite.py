@@ -78,7 +78,8 @@ def run_tests(
         path.name for path in tests_dir.glob("t[0-9][0-9][0-9][0-9]-*.sh")
     )
     if os.name == "nt":
-        # Git's Windows CI starts larger scripts first to keep workers busy near the end.
+        # Like Git's Windows CI, use file size to estimate runtime so the longest
+        # scripts can overlap with the rest of the suite.
         available_tests.sort(
             key=lambda name: tests_dir.joinpath(name).stat().st_size, reverse=True
         )
@@ -110,8 +111,8 @@ def run_tests(
     ):
         env.pop(name, None)
     version = subprocess.check_output([git, "version"], env=env, text=True).strip()
-    # The uninstalled Windows binary resolves its system config to //etc/gitconfig,
-    # which Windows treats as a network path.
+    # Avoid a network lookup during the version check. The uninstalled binary
+    # can resolve its system config to //etc/gitconfig, a UNC path on Windows.
     source_version = subprocess.check_output(
         [source_git, "version"], env=dict(env, GIT_CONFIG_NOSYSTEM="1"), text=True
     ).strip()
@@ -140,10 +141,12 @@ def run_tests(
         "--verbose-log",
     ]
     if os.name == "nt":
-        # t0213 expects an extra sh.exe parent unless we tell it Git runs directly.
+        # We run the installed Git directly, so t0213 must omit the wrapper's
+        # sh.exe from its expected process ancestry.
         command.append("--no-bin-wrappers")
-        # MSYS needs POSIX paths for PATH and the test trash directories.
-        # Launch prove through sh because it is a Perl script without a Windows extension.
+        # MSYS sh understands prove's Perl shebang. The harness needs MSYS paths
+        # because it uses ':' to separate PATH entries and '/' to identify
+        # absolute paths to test repositories.
         command = [
             "sh",
             "-c",

@@ -119,6 +119,8 @@ jobs:
               ${{ github.repository_owner == 'astral-sh' &&
               'github-windows-2025-x86_64-8' || 'windows-2025' }}
           - target: windows-arm64
+            # Git Bash runs under x64 emulation on ARM64. The extra cores let us
+            # finish the full suite in one job within an hour.
             runner:
               ${{ github.repository_owner == 'astral-sh' &&
               'github-windows-11-aarch64-32' || 'windows-11-arm' }}
@@ -162,21 +164,27 @@ jobs:
           GIT_SKIP_TESTS: ${{ runner.os == 'Linux' && 't5563.18' || '' }}
         run: |
           if [[ "$RUNNER_OS" == Windows ]]; then
-            # Git Bash ships prove but omits its TAP modules. Strawberry provides them.
+            # Git Bash's prove needs TAP modules missing from its Perl installation.
+            # Take only TAP from Strawberry so MSYS Perl uses its own core modules.
             tap=$(mktemp -d)
             cp -r /c/Strawberry/perl/lib/TAP "$tap/"
             export PERL5LIB="$tap"
-            # Keep the MSYS path intact when passing it through native Python to prove.
+            # MSYS normally converts paths for native Python. PERL5LIB is for MSYS
+            # Perl, which would split a Windows path at the drive letter's colon.
             export MSYS2_ENV_CONV_EXCL=PERL5LIB
-            # Use Git Bash's ssh-keygen (Windows OpenSSH hangs on /dev/null) and prove.
+            # The SSH signing tests hang when Windows ssh-keygen reads from /dev/null.
+            # Prefer MSYS ssh-keygen and the prove script that uses MSYS Perl.
             export PATH="/usr/bin:/usr/bin/core_perl:$PATH"
-            # Put the extracted Git and the test repositories on the runner's work drive.
+            # Tests that repeatedly create and check out repositories run faster on
+            # the standard x64 runner's work drive than in its default temp directory.
             export TMPDIR="$RUNNER_TEMP"
-            # This check expects Git for Windows’ bundled MSYS2 installation.
+            # t0060.220 checks how Git sets PATH and MSYSTEM for a bundled MSYS2
+            # installation. Our standalone archive relies on the caller's tools.
             export GIT_SKIP_TESTS=t0060.220
           fi
           python -m tarfile -e "harnesses/$TARGET.tar.zst" git-source
-          # Use one worker per Windows CPU. On Unix, eight workers overlap I/O waits.
+          # Extra workers beyond the CPU count give little speedup on Windows.
+          # On Unix, eight workers keep the CPUs busy while other scripts wait for I/O.
           python src/run-git-test-suite.py --jobs "${NUMBER_OF_PROCESSORS:-8}" \
             --build dist/git-*-"$TARGET".tar.zst --source git-source
           touch .git-test-suite-passed
