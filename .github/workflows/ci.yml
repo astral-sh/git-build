@@ -213,12 +213,12 @@ jobs:
       'github-ubuntu-24.04-x86_64-2' || 'ubuntu-26.04' }}
     permissions: {}
     steps:
-      - name: Check required jobs
-        env:
-          RESULTS: ${{ toJSON(needs) }}
-        run: |
-          jq -e 'map_values(.result) | (., all(.[]; . == "success" or . == "skipped"))' <<< "$RESULTS"
-          touch .git-test-suite-passed
+      - name: Fail if a required job failed or was cancelled
+        if: |-
+          contains(needs.*.result, 'failure') ||
+          contains(needs.*.result, 'cancelled')
+        run: exit 1
+      - run: touch .git-test-suite-passed
       - name: Cache the passing result on main
         if: github.ref == 'refs/heads/main' && needs.test.result == 'success'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
