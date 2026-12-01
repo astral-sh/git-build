@@ -364,6 +364,8 @@ set(CMAKE_FIND_ROOT_PATH_MODE_PACKAGE ONLY)
         "prefix=/",
         # Build the command-line tools without Tcl/Tk, git-gui, or gitk.
         "NO_TCLTK=YesPlease",
+        # Install Git's unsupported-command stubs instead of its Perl helpers and modules.
+        "NO_PERL=YesPlease",
         # Python-based Git helpers use the runtime system interpreter.
         "PYTHON_PATH=/usr/bin/python3",
     ]
