@@ -35,19 +35,12 @@ Builds run on a Linux x86-64 host and cross-compile from there.
 docker build -o dist .
 ```
 
-There is also a Python script to build without Docker using the same pinned
-toolchains. Its builds are identical as long as the host build tools are close
-enough. For example, I could build identical archives on Fedora 45 even though
-the host tool versions differed from those on Ubuntu 26.04.
-
-Local builds require Ninja for the CMake dependencies and Make for Git and
-Windows libiconv. On Fedora, install the host build tools with
-
-```sh
-sudo dnf install binutils bzip2 cmake diffutils gettext glibc-devel make ninja-build tar xz zstd
-```
-
-Then run the local build script.
+The toolchain runs on Linux x86-64. There is also a Python script to build
+without docker using the same pinned toolchains. Its builds are identical as
+long as the host build tools are close enough. For example, I could build the
+identical archives on Fedora 45 with
+`binutils bzip2 cmake diffutils gettext glibc-devel make ninja-build tar xz zstd` installed,
+even though their versioned differed from Ubuntu 26.04.
 
 ```sh
 uv run src/build-local.py
