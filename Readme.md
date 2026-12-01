@@ -39,8 +39,8 @@ The toolchain runs on Linux x86-64. There is also a Python script to build
 without docker using the same pinned toolchains. Its builds are identical as
 long as the host build tools are close enough. For example, I could build the
 identical archives on Fedora 45 with
-`binutils bzip2 cmake diffutils gettext glibc-devel make tar xz zstd` installed,
-even though their versioned differed from Ubuntu 26.04.
+`binutils bzip2 cmake diffutils gettext glibc-devel make ninja-build tar xz zstd`
+installed, even though their versioned differed from Ubuntu 26.04.
 
 ```sh
 uv run src/build-local.py
