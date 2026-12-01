@@ -1,0 +1,71 @@
+name: Windows suite benchmark
+
+on:
+  push:
+    branches: [konsti/windows-suite-benchmark]
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  probe:
+    name: Probe ${{ matrix.target }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: ${{ matrix.timeout }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: windows-amd64
+            runner: windows-2025
+            timeout: 15
+          - target: windows-arm64
+            runner: windows-11-arm
+            timeout: 6
+    env:
+      TARGET: ${{ matrix.target }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: git-build
+          path: dist/
+          run-id: 46473466084
+          github-token: ${{ github.token }}
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: "3.15.2"
+          architecture: ${{ runner.arch == 'ARM64' && 'arm64' || 'x64' }}
+      - name: Smoke test the archive and wheel
+        run: python src/smoke-test.py dist --target "$env:TARGET"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: git-test-harnesses
+          path: harnesses/
+          run-id: 46473466084
+          github-token: ${{ github.token }}
+      - name: Check test prerequisites and compare temporary directories
+        shell: bash
+        run: |
+          tap=$(mktemp -d)
+          cp -r /c/Strawberry/perl/lib/TAP "$tap/"
+          export PERL5LIB="$tap"
+          export MSYS2_ENV_CONV_EXCL=PERL5LIB
+          export PATH="/usr/bin:/usr/bin/core_perl:$PATH"
+          export TMPDIR="$RUNNER_TEMP"
+          type perl prove ssh-keygen
+          python -m tarfile -e "harnesses/$TARGET.tar.zst" git-source
+          python src/run-git-test-suite.py --jobs 2 \
+            --build dist/git-*-"$TARGET".tar.zst --source git-source \
+            t0213-trace2-ancestry.sh t7031-verify-tag-signed-ssh.sh | tee preflight.log
+          # Ensure the prerequisites actually enabled all ancestry and SSH checks.
+          logs=$(sed -n 's/^Test logs and failed repositories: //p' preflight.log | tr -d '\r')
+          results="$(cygpath -u "$logs")/test-results"
+          test "$(grep -cE '^ok [0-9]+ - ' "$results/t0213-trace2-ancestry.out")" = 5
+          test "$(grep -cE '^ok [0-9]+ - ' "$results/t7031-verify-tag-signed-ssh.out")" = 14
+          if [[ "$TARGET" == windows-amd64 ]]; then
+            python paired.py
+          fi

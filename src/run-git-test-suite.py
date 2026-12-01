@@ -122,6 +122,7 @@ def run_tests(
         "prove",
         # Ignore local prove settings so the runner controls test selection and execution.
         "--norc",
+        "--timer",
         "--jobs",
         str(args.jobs),
         "--exec",
@@ -131,6 +132,22 @@ def run_tests(
         "::",
         "--verbose-log",
     ]
+    if os.name == "nt":
+        # t0213 expects an extra sh.exe parent unless we tell it Git runs directly.
+        command.append("--no-bin-wrappers")
+        # MSYS needs POSIX paths for PATH and the test trash directories.
+        # Launch prove through sh because it is a Perl script without a Windows extension.
+        command = [
+            "sh",
+            "-c",
+            (
+                'GIT_TEST_INSTALLED=$(cygpath -u "$GIT_TEST_INSTALLED") && '
+                'TEST_OUTPUT_DIRECTORY=$(cygpath -u "$TEST_OUTPUT_DIRECTORY") && '
+                'exec "$@"'
+            ),
+            "sh",
+            *command,
+        ]
     return subprocess.run(command, cwd=tests_dir, env=env, check=False).returncode
 
 
