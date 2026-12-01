@@ -115,8 +115,7 @@ FROM toolchain_amd64 AS cross-inputs
 COPY src/build-cross.py /tools/
 ARG SOURCE_PATH
 # Allow callers to cap build parallelism. The script otherwise uses the available CPU count.
-ARG MAKEFLAGS
-ARG CMAKE_BUILD_PARALLEL_LEVEL
+ARG BUILD_JOBS
 
 FROM cross-inputs AS curl-inputs
 

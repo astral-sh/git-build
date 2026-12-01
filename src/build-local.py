@@ -168,9 +168,8 @@ def main() -> None:
         "GIT_VERSION": pins["GIT_VERSION"],
         "MACOS_SDK_DARWIN_RELEASE": pins["MACOS_SDK_DARWIN_RELEASE"],
     }
-    for name in ("MAKEFLAGS", "CMAKE_BUILD_PARALLEL_LEVEL"):
-        if value := os.environ.get(name):
-            env[name] = value
+    if jobs := os.environ.get("BUILD_JOBS"):
+        env["BUILD_JOBS"] = jobs
 
     def run(*command: str | Path) -> None:
         # Docker builds with this umask, which ends up in the file modes of the archives.
