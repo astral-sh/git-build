@@ -75,10 +75,10 @@ jobs:
         id: cache
         shell: bash
         run: |
-          # Only main exports layers. BuildKit labels the last step of the ci stage [ci N/N].
+          # Only main exports layers. The ci stage ends by copying the test config.
           if docker buildx history logs --progress rawjson 2>&1 |
             jq -r '.vertexes[]? | select(.cached) | .name' |
-            grep -E '^\[ci ([0-9]+)/\1\]'; then
+            grep '^\[ci .*] COPY .* /test-config/$'; then
             echo "cached=true" >> "$GITHUB_OUTPUT"
           fi
 
