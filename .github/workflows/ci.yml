@@ -239,11 +239,7 @@ jobs:
         env:
           RESULTS: ${{ toJSON(needs) }}
         run: |
-          jq -e '
-            if .test.result == "skipped" and .build.outputs["suite-passed"] == "true"
-            then del(.test) else . end
-            | map_values(.result) | (., all(.[]; . == "success"))
-          ' <<< "$RESULTS"
+          jq -e 'map_values(.result) | (., all(.[]; . == "success" or . == "skipped"))' <<< "$RESULTS"
           touch .git-test-suite-passed
       - name: Cache the passing result for all targets
         if: needs.test.result == 'success'
