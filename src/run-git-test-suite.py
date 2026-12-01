@@ -105,8 +105,10 @@ def run_tests(
     ):
         env.pop(name, None)
     version = subprocess.check_output([git, "version"], env=env, text=True).strip()
+    # The uninstalled Windows binary resolves its system config to //etc/gitconfig,
+    # which Windows treats as a network path.
     source_version = subprocess.check_output(
-        [source_git, "version"], env=env, text=True
+        [source_git, "version"], env=dict(env, GIT_CONFIG_NOSYSTEM="1"), text=True
     ).strip()
     if version != source_version:
         parser.error(
