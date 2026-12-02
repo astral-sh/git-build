@@ -197,7 +197,9 @@ def main() -> None:
             archives.append(path)
             continue
         matches = sorted(
-            archive for archive in path.glob("git-*.tar.zst") if archive.is_file()
+            archive
+            for archive in path.glob("git-*.tar.zst")
+            if archive.is_file() and not archive.name.endswith("-source.tar.zst")
         )
         if not matches:
             parser.error(f"no Git .tar.zst archives found in {path}")

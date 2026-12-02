@@ -12,6 +12,7 @@ ARG ZIG_VERSION=0.17.1
 ARG ZIG_SHA256=3581863e3cbcfd0fce0efc682ce7e9e93da96668a977791d356a26d2a7e9b17a
 ARG RUST_VERSION=1.100.0
 ARG RUST_SHA256=98ee6bec240e1cfe944f17e7092412dc5ef6e008484bb668c6936d35a7d15acd
+ARG RUST_SRC_SHA256=107afa7819b500c573b21a160b08f1a20bc2dfd99550717e1ffbbdb09da7ec6e
 ARG RUST_STD_LINUX_ARM64_SHA256=c73f62fbe5d837f9807ed9e0076575dd8d3475c79af2b30e3570d328e6713f8f
 ARG RUST_STD_MACOS_AMD64_SHA256=1cc179e8e58af18b6fcfc095065a75fb6ed9afb9e33dc7fd596551cf755efe9f
 ARG RUST_STD_MACOS_ARM64_SHA256=9345645b6f56eea28bf8cc2c0f628a61d507a688f91c1bec5ae6bfad216a16c7
@@ -238,9 +239,39 @@ COPY src/build-wheels.py /tools/
 RUN --network=none --mount=from=archives,target=/archives \
     /build/toolchain/python/bin/python3 /tools/build-wheels.py --require-readelf --output-dir /out /archives/git-*.tar.zst
 
+# Keep the upstream tarballs intact so build-local.py can check their pinned hashes.
+# The macOS and Windows patches are applied by build-cross.py.
+FROM linux-toolchain AS source-build
+WORKDIR /git-${GIT_VERSION}-source
+COPY Dockerfile LICENSE-APACHE LICENSE-MIT .python-version ./
+COPY src/build-cross.py src/build-local.py src/build-wheels.py src/build_config.py src/linux_abi.py src/
+COPY --from=windows-toolchain /build/inputs/libiconv.tar.gz sources/
+# Git also links the Rust standard library and Zig's copy of LLVM libunwind.
+ARG RUST_SRC_SHA256
+ADD --checksum=sha256:${RUST_SRC_SHA256} \
+    https://static.rust-lang.org/dist/rust-src-${RUST_VERSION}.tar.xz sources/rust-src.tar.xz
+RUN --network=none set -eu; \
+    cp /build/inputs/git.tar.xz /build/inputs/pcre2.tar.bz2 /build/inputs/zlib.tar.xz \
+        /build/inputs/expat.tar.xz /build/inputs/curl.tar.xz /build/inputs/mbedtls.tar.bz2 \
+        /build/inputs/nghttp2.tar.xz sources/; \
+    cp -r /build/toolchain/zig/lib/libunwind sources/; \
+    mkdir /out; \
+    # Normalize checkout and download metadata for reproducible archives.
+    tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner --mode=u=rwX,go=rX \
+        --zstd -cf "/out/git-${GIT_VERSION}-source.tar.zst" -C / "git-${GIT_VERSION}-source"
+
+# Check the extracted archive with the bundled build script, without downloading anything.
+RUN --network=none set -eu; \
+    tar -xf "/out/git-${GIT_VERSION}-source.tar.zst" -C /tmp; \
+    python3 "/tmp/git-${GIT_VERSION}-source/src/build-local.py" --check-sources
+
+FROM scratch AS source-archive
+COPY --from=source-build /out/ /
+
 FROM scratch AS distributions
 COPY --from=archives / /
 COPY --from=wheels /out/ /
+COPY --from=source-archive / /
 
 FROM scratch AS ci
 COPY --from=distributions / /dist/
