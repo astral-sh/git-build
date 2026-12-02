@@ -89,25 +89,11 @@ def read_dockerfile() -> tuple[dict[str, str], dict[str, tuple[str, str]]]:
     return pins, downloads
 
 
-def bundled_sources(downloads: dict[str, tuple[str, str]]) -> dict[str, Path]:
-    """Check the source archive against the same pins as the Docker build."""
-    names = {name for sources in SOURCES.values() for name in sources}
-    names.add("rust-src.tar.xz")
-    files = {}
-    for name in sorted(names):
-        path = ROOT.joinpath("sources", name)
-        with path.open("rb") as file:
-            digest = hashlib.file_digest(file, "sha256").hexdigest()
-        expected = downloads[name][1]
-        if digest != expected:
-            raise ValueError(f"{path} has the checksum {digest}, not {expected}")
-        files[name] = path
-    return files
-
-
-def fetch(url: str, sha256: str, cache: Path) -> Path:
-    """Downloads the file unless it is cached. Verifies the checksum in both cases."""
-    path = cache.joinpath(f"{sha256[:16]}-{url.rsplit('/', 1)[1]}")
+def fetch(name: str, url: str, sha256: str, cache: Path) -> Path:
+    """Use bundled sources when available. Verify every input against its pin."""
+    path = ROOT.joinpath("sources", name)
+    if not path.is_file():
+        path = cache.joinpath(f"{sha256[:16]}-{url.rsplit('/', 1)[1]}")
     partial = path.with_name(f"{path.name}.part")
     digest = hashlib.sha256()
     if path.is_file():
@@ -152,23 +138,12 @@ def main() -> None:
         default=ROOT.joinpath("build"),
         help="Holds the downloads, the toolchain and the build trees",
     )
-    parser.add_argument(
-        "--check-sources",
-        action="store_true",
-        help="Verify the bundled sources and exit",
-    )
     args = parser.parse_args()
-    pins, downloads = read_dockerfile()
-    files = {}
-    if args.check_sources or ROOT.joinpath("sources").is_dir():
-        files = bundled_sources(downloads)
-    if args.check_sources:
-        return
-
     missing = [tool for tool in HOST_TOOLS if shutil.which(tool) is None]
     if missing:
         parser.error(f"Missing build tools: {', '.join(missing)}")
 
+    pins, downloads = read_dockerfile()
     root = args.build_dir.resolve()
     output_dir = args.output_dir.resolve()
     cache = root.joinpath("downloads")
@@ -179,9 +154,7 @@ def main() -> None:
     names = list(TOOLCHAIN)
     for target in args.targets:
         names += target_inputs(target, pins["RUST_VERSION"]).values()
-    for name in names:
-        if name not in files:
-            files[name] = fetch(*downloads[name], cache)
+    files = {name: fetch(name, *downloads[name], cache) for name in names}
 
     toolchain = root.joinpath("toolchain")
     python = toolchain.joinpath("python", "bin", "python3")
