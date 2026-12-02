@@ -4,7 +4,6 @@ import base64
 import csv
 import hashlib
 import io
-import re
 import shutil
 import stat
 import sys
@@ -13,7 +12,7 @@ from pathlib import Path, PurePosixPath
 from tempfile import TemporaryDirectory
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
-from build_config import LICENSE_DIR, MACOS_DEPLOYMENT_TARGET
+from build_config import LICENSE_DIR, MACOS_DEPLOYMENT_TARGET, wheel_version_and_target
 from linux_abi import ELF_MAGIC, GLIBC_VERSION, check_linux_elf
 
 MANYLINUX = f"manylinux_{GLIBC_VERSION.replace('.', '_')}"
@@ -33,12 +32,9 @@ DIST = Path(__file__).parent.parent.joinpath("dist")
 
 
 def build_wheel(archive: Path, output: Path, require_readelf: bool = False) -> None:
-    match = re.fullmatch(
-        r"git-(\d+\.\d+\.\d+)-([a-z]+-(?:amd64|arm64))\.tar\.zst", archive.name
-    )
-    if match is None or (target := match[2]) not in PLATFORMS:
+    version, target = wheel_version_and_target(archive.name)
+    if target not in PLATFORMS:
         raise ValueError(f"Unsupported Git archive name: {archive.name}")
-    version = match[1]
     # The binary is platform-specific and has no Python ABI dependency.
     platform_tag = PLATFORMS[target]
     tag = f"py3-none-{platform_tag}"

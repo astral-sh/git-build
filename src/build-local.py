@@ -166,6 +166,7 @@ def main() -> None:
         "CARGO_NET_OFFLINE": "true",
         "SOURCE_PATH": str(root.joinpath("git")),
         "GIT_VERSION": pins["GIT_VERSION"],
+        "GIT_BUILD_NUMBER": pins["GIT_BUILD_NUMBER"],
         "MACOS_SDK_DARWIN_RELEASE": pins["MACOS_SDK_DARWIN_RELEASE"],
     }
     if jobs := os.environ.get("BUILD_JOBS"):

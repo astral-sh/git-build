@@ -28,6 +28,8 @@ ARG MACOS_SDK_DARWIN_RELEASE=25.1.0
 # Git and its source dependencies.
 ARG GIT_VERSION=2.56.1
 ARG GIT_SHA256=f0b0bf89264b9bd2e1c640363e7529643989da76281600473c50745cd34a607f
+# Increment for another release of the same Git version. Reset to zero when updating Git.
+ARG GIT_BUILD_NUMBER=0
 ARG PCRE2_VERSION=10.49
 ARG PCRE2_SHA256=53c156e1ba416a20da8e65395daa132da0d80e76910424caca3fcdae7831d384
 ARG ZLIB_VERSION=1.4
@@ -113,6 +115,7 @@ COPY src/build_config.py src/linux_abi.py /tools/
 
 FROM toolchain_amd64 AS cross-inputs
 COPY src/build-cross.py /tools/
+ARG GIT_BUILD_NUMBER
 ARG SOURCE_PATH
 # Allow callers to cap build parallelism. The script otherwise uses the available CPU count.
 ARG BUILD_JOBS

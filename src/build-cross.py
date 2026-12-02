@@ -7,7 +7,7 @@ import subprocess
 import tarfile
 from pathlib import Path
 
-from build_config import LICENSE_DIR, MACOS_DEPLOYMENT_TARGET
+from build_config import LICENSE_DIR, MACOS_DEPLOYMENT_TARGET, archive_name
 from linux_abi import GLIBC_VERSION
 
 # Use 644 files and 755 directories when build tools create new files.
@@ -255,6 +255,9 @@ def main() -> None:
     arch = ARCHITECTURES[archive_arch]
     source = Path(os.environ["SOURCE_PATH"])
     output = ARGS.build_dir.joinpath("out")
+    archive = archive_name(
+        os.environ["GIT_VERSION"], int(os.environ["GIT_BUILD_NUMBER"]), archive_target
+    )
     stage = ARGS.build_dir.joinpath("stage")
 
     # Use bounded parallelism for GNU Make and CMake when the caller leaves it unset.
@@ -452,7 +455,7 @@ set(CMAKE_FIND_ROOT_PATH_MODE_PACKAGE ONLY)
         stage,
         "--zstd",
         "-cf",
-        output.joinpath(f"git-{os.environ['GIT_VERSION']}-{archive_target}.tar.zst"),
+        output.joinpath(archive),
         # Pass each root entry so tar writes paths like bin/git directly.
         "--",
         *sorted(entry.name for entry in stage.iterdir()),
