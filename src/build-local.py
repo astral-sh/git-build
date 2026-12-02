@@ -89,9 +89,11 @@ def read_dockerfile() -> tuple[dict[str, str], dict[str, tuple[str, str]]]:
     return pins, downloads
 
 
-def fetch(url: str, sha256: str, cache: Path) -> Path:
-    """Downloads the file unless it is cached. Verifies the checksum in both cases."""
-    path = cache.joinpath(f"{sha256[:16]}-{url.rsplit('/', 1)[1]}")
+def fetch(name: str, url: str, sha256: str, cache: Path) -> Path:
+    """Use bundled sources when available. Verify every input against its pin."""
+    path = ROOT.joinpath("sources", name)
+    if not path.is_file():
+        path = cache.joinpath(f"{sha256[:16]}-{url.rsplit('/', 1)[1]}")
     partial = path.with_name(f"{path.name}.part")
     digest = hashlib.sha256()
     if path.is_file():
@@ -152,7 +154,7 @@ def main() -> None:
     names = list(TOOLCHAIN)
     for target in args.targets:
         names += target_inputs(target, pins["RUST_VERSION"]).values()
-    files = {name: fetch(*downloads[name], cache) for name in names}
+    files = {name: fetch(name, *downloads[name], cache) for name in names}
 
     toolchain = root.joinpath("toolchain")
     python = toolchain.joinpath("python", "bin", "python3")

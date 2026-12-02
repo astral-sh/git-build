@@ -241,9 +241,29 @@ COPY src/build-wheels.py /tools/
 RUN --network=none --mount=from=archives,target=/archives \
     /build/toolchain/python/bin/python3 /tools/build-wheels.py --require-readelf --output-dir /out /archives/git-*.tar.zst
 
+# Keep the upstream tarballs intact so build-local.py can check their pinned hashes.
+# The macOS and Windows patches are applied by build-cross.py.
+FROM linux-toolchain AS source-build
+WORKDIR /git-${GIT_VERSION}-source
+COPY Dockerfile LICENSE-APACHE LICENSE-MIT .python-version ./
+COPY src/build-cross.py src/build-local.py src/build-wheels.py src/build_config.py src/linux_abi.py src/
+COPY --from=windows-toolchain /build/inputs/libiconv.tar.gz sources/
+RUN --network=none set -eu; \
+    cp /build/inputs/git.tar.xz /build/inputs/pcre2.tar.bz2 /build/inputs/zlib.tar.xz \
+        /build/inputs/expat.tar.xz /build/inputs/curl.tar.xz /build/inputs/mbedtls.tar.bz2 \
+        /build/inputs/nghttp2.tar.xz sources/; \
+    mkdir /out; \
+    # Normalize checkout and download metadata for reproducible archives.
+    tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner --mode=u=rwX,go=rX \
+        --zstd -cf "/out/git-${GIT_VERSION}-source.tar.zst" -C / "git-${GIT_VERSION}-source"
+
+FROM scratch AS source-archive
+COPY --from=source-build /out/ /
+
 FROM scratch AS distributions
 COPY --from=archives / /
 COPY --from=wheels /out/ /
+COPY --from=source-archive / /
 
 FROM scratch AS ci
 COPY --from=distributions / /dist/
