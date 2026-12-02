@@ -27,6 +27,10 @@ language). The following commands are unavailable.
 
 Otherwise, the builds are highly compatible and pass the Git test suite.
 
+The version number is that of Git plus an optional running number for new builds
+between Git releases, such as `2.55.1`, `2.55.1-1`, `2.55.1-2`, etc. For wheels,
+`2.55.1-1` is equal to `2.55.1.post1`.
+
 ## Building archives and wheels
 
 Builds run on a Linux x86-64 host and cross-compile from there.

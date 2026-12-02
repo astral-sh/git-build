@@ -40,6 +40,8 @@ jobs:
           uv run --locked ty check
       - name: Check that every Dockerfile pin is classified for the audit
         run: uv run --locked src/audit-dependencies.py --check-dockerfile
+      - name: Check archive and wheel versions
+        run: uv run --locked python -m doctest src/build_config.py
 
   build:
     runs-on:
