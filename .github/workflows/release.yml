@@ -68,11 +68,10 @@ jobs:
         run: sha256sum dist/* | tee -a "$GITHUB_STEP_SUMMARY"
         shell: bash
 
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          # renovate: datasource=github-release-attachments depName=astral-sh/uv
-          version: "0.13.9"
-          checksum: "a7fbaff2b9a271d85c1bdb540941090fd1ce011797b4abeb48e4dcd39c2471d5"
+          version: latest-known
+          require-checksums: true
           enable-cache: false
       - name: Validate wheels for PyPI
         run: uv publish --dry-run --trusted-publishing never dist/*.whl
@@ -180,11 +179,10 @@ jobs:
           artifact-ids: ${{ needs.prepare.outputs.artifact-id }}
           merge-multiple: true
           path: dist/
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          # renovate: datasource=github-release-attachments depName=astral-sh/uv
-          version: "0.13.9"
-          checksum: "a7fbaff2b9a271d85c1bdb540941090fd1ce011797b4abeb48e4dcd39c2471d5"
+          version: latest-known
+          require-checksums: true
           enable-cache: false
       - name: Generate PEP 740 attestations
         uses: astral-sh/attest-action@39b6ce43875c196a579e31635b11aa2a2036384a # v0.0.7
