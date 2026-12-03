@@ -268,6 +268,8 @@ COPY --from=source-archive / /
 FROM scratch AS ci
 COPY --from=distributions / /dist/
 COPY --from=test-harnesses / /harnesses/
+# Keep this COPY last. CI checks its cache hit to skip the upstream suite.
+COPY src/run-git-test-suite.py .github/workflows/ci.yml /test-config/
 
 # The default build exports only files intended for release.
 FROM distributions AS release-assets
