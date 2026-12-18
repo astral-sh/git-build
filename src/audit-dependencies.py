@@ -363,10 +363,6 @@ def main() -> None:
     if args.check_dockerfile:
         return
 
-    audit_sources(config, versions)
-
-
-def audit_sources(config: Config, versions: dict[str, str]) -> None:
     rows = []
     failed = False
     for source in config.sources:
