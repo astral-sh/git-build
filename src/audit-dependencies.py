@@ -32,6 +32,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import time
 import tomllib
 import urllib.error
 import urllib.request
@@ -73,8 +74,8 @@ class Config:
     ignore: dict[str, str]
 
 
-def git(*args: str) -> str:
-    return subprocess.check_output(["git", *args], text=True)
+def git(*args: str, timeout: int | None = None) -> str:
+    return subprocess.check_output(["git", *args], text=True, timeout=timeout)
 
 
 def fetch(url: str, query: dict | None = None) -> bytes:
@@ -105,7 +106,7 @@ def releases(repo: str, tag_format: str) -> dict[str, str]:
         .replace(r"\{underscored\}", r"(\d+(?:_\d+)+)")
     )
     commits = {}
-    for line in git("ls-remote", "--tags", repo).splitlines():
+    for line in git("ls-remote", "--tags", repo, timeout=30).splitlines():
         commit, ref = line.split("\t")
         # Annotated tags list the tagged commit under the ^{} ref, after the tag itself.
         if match := re.fullmatch(rf"refs/tags/{pattern}(\^\{{\}})?", ref):
@@ -367,7 +368,22 @@ def main() -> None:
     for source in config.sources:
         name = source.name
         version = versions[name]
-        commits = releases(source.repo, source.tag)
+        for delay in (0, 2, 4):
+            if delay:
+                print(f"Retrying {name} tag lookup in {delay}s", flush=True)
+                time.sleep(delay)
+            try:
+                commits = releases(source.repo, source.tag)
+                break
+            except subprocess.SubprocessError as error:
+                print(f"Tag lookup failed for {source.repo}: {error}")
+        else:
+            print(f"::error::Audit incomplete: could not list tags for {name}")
+            rows.append(
+                f"| {name} {version} | | Tag lookup failed | Audit incomplete |"
+            )
+            failed = True
+            continue
         if version not in commits:
             sys.exit(f"{source.repo} has no release {version}")
         latest = max(commits, key=key)
